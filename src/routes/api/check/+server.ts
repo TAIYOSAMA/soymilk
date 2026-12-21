@@ -8,6 +8,6 @@ const Body = z.object({ passageId: z.number().int() });
 export const POST: RequestHandler = async ({ request }) => {
 	const parsed = Body.safeParse(await request.json());
 	if (!parsed.success) error(400, 'passageId が必要です');
-	const highlights = await checkPassage(parsed.data.passageId);
-	return json({ highlights });
+	await checkPassage(parsed.data.passageId);
+	return json({ ok: true });
 };

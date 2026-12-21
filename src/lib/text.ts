@@ -1,5 +1,5 @@
 /**
- * 本文を単語単位に区切る。サーバーとブラウザの両方で使える (DB には触らない)。
+ * 本文を単語や文の単位に区切る。サーバーとブラウザの両方で使える (DB には触らない)。
  *
  * position (何番目のトークンか) を単語の ID として DB に保存するので、
  * 同じ本文からは必ず同じ区切りが出ることが大事。区切るのはサーバー側だけにして、
@@ -13,6 +13,9 @@ export type Token = {
 	/** 単語か (空白・記号なら false でタップできない) */
 	isWord: boolean;
 };
+
+/** 1つの文と、それが本文のどのトークンからどのトークンまでか */
+export type SentenceSpan = { text: string; start: number; end: number };
 
 const wordSegmenter = new Intl.Segmenter('en', { granularity: 'word' });
 const sentenceSegmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
@@ -37,24 +40,67 @@ export function tokenize(body: string): Token[][] {
 	);
 }
 
+/** 本文を文に区切り、それぞれがどのトークンの範囲かを返す */
+export function sentenceSpans(body: string): SentenceSpan[] {
+	const spans: SentenceSpan[] = [];
+	let i = 0;
+	for (const paragraph of splitParagraphs(body)) {
+		// 段落の中の各トークンが、段落の何文字目から始まるか
+		const tokens = Array.from(wordSegmenter.segment(paragraph), (seg) => ({
+			i: i++,
+			at: seg.index,
+			isWord: seg.isWordLike ?? false
+		}));
+		for (const s of sentenceSegmenter.segment(paragraph)) {
+			const inside = tokens.filter((t) => t.at >= s.index && t.at < s.index + s.segment.length);
+			// 文の後ろの空白は含めない
+			while (
+				inside.length &&
+				!inside[inside.length - 1].isWord &&
+				/^\s+$/.test(paragraph[inside[inside.length - 1].at])
+			) {
+				inside.pop();
+			}
+			if (inside.length === 0) continue;
+			spans.push({ text: s.segment.trim(), start: inside[0].i, end: inside[inside.length - 1].i });
+		}
+	}
+	return spans;
+}
+
 /** position 番目の単語と、それを含む1文を返す。単語でなければ null。 */
 export function wordAt(
 	body: string,
 	position: number
 ): { surface: string; sentence: string } | null {
-	let i = 0;
-	for (const paragraph of splitParagraphs(body)) {
-		for (const seg of wordSegmenter.segment(paragraph)) {
-			if (i++ !== position) continue;
-			if (!seg.isWordLike) return null;
-			// 段落を文に区切り、この単語の位置 (seg.index) を含む文を探す
-			for (const s of sentenceSegmenter.segment(paragraph)) {
-				if (seg.index >= s.index && seg.index < s.index + s.segment.length) {
-					return { surface: seg.segment, sentence: s.segment.trim() };
-				}
-			}
-			return { surface: seg.segment, sentence: paragraph };
-		}
-	}
-	return null;
+	const token = tokenize(body)
+		.flat()
+		.find((t) => t.i === position);
+	if (!token?.isWord) return null;
+	const sentence = sentenceSpans(body).find((s) => s.start <= position && position <= s.end);
+	return { surface: token.text, sentence: sentence?.text ?? '' };
+}
+
+/**
+ * AI が「本文からそのまま抜き出した」と言う文が、本文のどの文にあたるかを探す。
+ * 引用符の種類や空白の違いは無視する。見つからなければ null。
+ */
+export function findSentence(body: string, quote: string): SentenceSpan | null {
+	const q = normalize(quote);
+	if (!q) return null;
+	const spans = sentenceSpans(body);
+	return (
+		spans.find((s) => normalize(s.text) === q) ??
+		spans.find((s) => normalize(s.text).includes(q) || q.includes(normalize(s.text))) ??
+		null
+	);
+}
+
+function normalize(s: string): string {
+	return s
+		.toLowerCase()
+		.replace(/[\u2018\u2019]/g, "'")
+		.replace(/[\u201c\u201d]/g, '"')
+		.replace(/\s+/g, ' ')
+		.trim();
 }

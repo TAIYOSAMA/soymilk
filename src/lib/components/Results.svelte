@@ -1,0 +1,216 @@
+<script lang="ts">
+	import type { SvelteSet } from 'svelte/reactivity';
+	import type { QuestionView } from '#lib/types.ts';
+	import Icon from './Icon.svelte';
+
+	let {
+		questions,
+		score,
+		open,
+		onEvidence
+	}: {
+		questions: QuestionView[];
+		score: number;
+		/** 解説を開いている問題の番号 (開いている問題の根拠だけ本文に印を付ける) */
+		open: SvelteSet<number>;
+		onEvidence: (start: number) => void;
+	} = $props();
+</script>
+
+<section>
+	<p class="score"><span class="big">{score}</span> / {questions.length}</p>
+
+	{#each questions as q (q.number)}
+		{#if q.result}
+			{@render result(q, q.result)}
+		{/if}
+	{/each}
+</section>
+
+{#snippet result(q: QuestionView, r: NonNullable<QuestionView['result']>)}
+	<details
+		class={q.chosen === r.answer ? 'ok' : 'ng'}
+		bind:open={() => open.has(q.number), (v) => (v ? open.add(q.number) : open.delete(q.number))}
+	>
+		<summary>
+			{#if q.chosen === r.answer}
+				<Icon name="correct" color="var(--ok)" />
+				<span class="label">Correct</span>
+			{:else}
+				<Icon name="wrong" color="var(--ng)" />
+				<span class="label">Wrong</span>
+			{/if}
+			<span class="short">{q.number}. {q.question}</span>
+			<span class="chevron"><Icon name="chevron" size={18} color="var(--muted)" /></span>
+		</summary>
+
+		<div class="body">
+			<p class="question"><span class="n">{q.number}.</span> {q.question}</p>
+			<ul class="choices">
+				{#each q.choices as c, ci (ci)}
+					<li class={[ci === r.answer && 'answer', ci === q.chosen && ci !== r.answer && 'mine']}>
+						<span>{c}</span>
+						{#if ci === q.chosen && ci !== r.answer}
+							<span class="tag">Your answer</span>
+						{:else if ci === r.answer}
+							<span class="tag">Answer</span>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+			<p class="explanation" lang="ja">{r.explanationJa}</p>
+			{#if r.evidence}
+				<button
+					type="button"
+					class="link"
+					onclick={() => r.evidence && onEvidence(r.evidence.start)}
+				>
+					Evidence
+				</button>
+			{/if}
+		</div>
+	</details>
+{/snippet}
+
+<style>
+	section {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.score {
+		margin: 0 0 10px;
+		font-size: 17px;
+		color: var(--muted);
+	}
+	.big {
+		font-size: 40px;
+		font-weight: 700;
+		color: var(--fg);
+	}
+	details {
+		border: 1px solid var(--line);
+		border-radius: 10px;
+	}
+	details.ng[open] {
+		border-color: var(--ng);
+	}
+	summary {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-height: 50px;
+		padding: 8px 14px;
+		box-sizing: border-box;
+		list-style: none;
+		cursor: pointer;
+	}
+	summary::-webkit-details-marker {
+		display: none;
+	}
+	.label {
+		flex: none;
+		font-size: 13px;
+		font-weight: 600;
+	}
+	.ok .label {
+		color: var(--ok);
+	}
+	.ng .label {
+		color: var(--ng);
+	}
+	.short {
+		flex: 1;
+		min-width: 0;
+		font-size: 15px;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	details[open] .short {
+		visibility: hidden;
+	}
+	.chevron {
+		display: flex;
+		transition: rotate 0.15s;
+	}
+	details[open] .chevron {
+		rotate: 90deg;
+	}
+	.body {
+		padding: 0 16px 16px;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+	.question {
+		margin: 0;
+		font-size: 16px;
+		line-height: 1.5;
+		font-weight: 600;
+	}
+	.n {
+		color: var(--muted);
+	}
+	.choices {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	.choices li {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 9px 12px;
+		border-radius: 9px;
+		border: 1px solid transparent;
+		font-size: 15px;
+		color: var(--muted);
+	}
+	.choices li > span:first-child {
+		flex: 1;
+	}
+	.choices .answer {
+		border-color: var(--ok);
+		background: var(--ok-bg);
+		color: var(--fg);
+	}
+	.choices .mine {
+		border-color: var(--ng);
+		background: var(--ng-bg);
+		color: var(--fg);
+	}
+	.tag {
+		flex: none;
+		font-size: 12px;
+		font-weight: 600;
+	}
+	.answer .tag {
+		color: var(--ok);
+	}
+	.mine .tag {
+		color: var(--ng);
+	}
+	.explanation {
+		margin: 0;
+		font-size: 15px;
+		line-height: 1.7;
+	}
+	.link {
+		all: unset;
+		align-self: flex-start;
+		font-size: 14px;
+		color: var(--ok);
+		text-decoration: underline;
+		cursor: pointer;
+	}
+	/* 2列のときは本文が横に見えているので、根拠へ飛ぶリンクはいらない */
+	@media (orientation: landscape) and (min-width: 900px) {
+		.link {
+			display: none;
+		}
+	}
+</style>

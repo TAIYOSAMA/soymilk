@@ -2,15 +2,13 @@ import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
 import { ANTHROPIC_API_KEY } from '$app/env/private';
+import { LEVELS } from '#lib/level.ts';
 
 /**
  * 使うモデル。質が物足りなければ 'claude-sonnet-5-5' や 'claude-opus-5-5' に変える。
  * (Opus / Sonnet 5.5 にするなら、断られたときに別モデルへ回す `fallbacks` も足すとよい)
  */
 const MODEL = 'claude-haiku-5-5';
-
-/** フェーズ1ではレベルは固定。フェーズ4で自動調整にする */
-export const LEVEL = 'CEFR B1-B2 (TOEFL iBT 70-90 程度)';
 
 // apiKey が undefined なら、SDK が環境変数 ANTHROPIC_API_KEY や `ant auth login` の情報を探す
 const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY });
@@ -41,35 +39,120 @@ async function ask<T extends z.ZodType>(opts: {
 	return res.parsed_output;
 }
 
-// ---------------------------------------------------------------- 英文生成
+// ---------------------------------------------------------------- 英文と問題の生成
+
+const QUESTION_TYPES = ['factual', 'negative', 'inference', 'vocabulary', 'rhetorical'] as const;
 
 const PassageSchema = z.object({
 	title: z.string(),
 	topic: z.string().describe('話題を表す短い英語ラベル (例: "marine biology")'),
-	paragraphs: z.array(z.string()).describe('本文の段落。3〜4段落')
+	paragraphs: z.array(z.string()).describe('本文の段落。3〜4段落'),
+	questions: z
+		.array(
+			z.object({
+				type: z.enum(QUESTION_TYPES),
+				question: z.string(),
+				choices: z.array(z.string()).describe('選択肢ちょうど4つ'),
+				answer: z.number().int().describe('正解の選択肢の番号 (0〜3)'),
+				explanation_ja: z.string().describe('なぜそれが正解か、日本語で2〜3文'),
+				evidence: z
+					.string()
+					.describe('根拠になる本文の1文を、本文からそのまま一字一句コピーしたもの')
+			})
+		)
+		.describe('読解問題ちょうど5問'),
+	aloud: z
+		.array(z.string())
+		.describe('音読の練習に向く本文の文を5つ。本文からそのまま一字一句コピーする')
 });
-export type GeneratedPassage = z.infer<typeof PassageSchema>;
 
-export async function generatePassage(recentTitles: string[]): Promise<GeneratedPassage> {
+export type GeneratedPassage = {
+	title: string;
+	topic: string;
+	paragraphs: string[];
+	questions: {
+		type: (typeof QUESTION_TYPES)[number];
+		question: string;
+		choices: string[];
+		answer: number;
+		explanationJa: string;
+		evidence: string;
+	}[];
+	aloud: string[];
+};
+
+export async function generatePassage(
+	level: number,
+	recentTitles: string[]
+): Promise<GeneratedPassage> {
+	const { cefr, words } = LEVELS[level];
 	const avoid = recentTitles.length
-		? `\n\nRecent passages (pick a clearly different topic):\n${recentTitles.map((t) => `- ${t}`).join('\n')}`
+		? `\n\nRecent passages (pick a clearly different topic and field):\n${recentTitles.map((t) => `- ${t}`).join('\n')}`
 		: '';
-	return ask({
+
+	const out = await ask({
 		schema: PassageSchema,
 		effort: 'medium',
 		system:
-			'You write short reading passages for a Japanese university student preparing for the TOEFL iBT. ' +
-			'The student reads one passage a day on a phone, taps words they do not know, and checks the meanings afterwards.',
-		prompt: `Write today's passage.
+			'You write short reading passages and TOEFL iBT-style reading questions for a Japanese university student preparing for the TOEFL iBT. ' +
+			'The student reads the passage on a phone, taps words they do not know, answers the questions without a dictionary, and then checks the answers.',
+		prompt: `Write the next passage and its questions.
 
-- Level: ${LEVEL}. Mostly common vocabulary, plus roughly 8-12 words that are a step above this level and typical of TOEFL academic reading.
-- Length: 150-250 words in 3-4 paragraphs.
-- Topic: an academic subject in the style of TOEFL reading (natural science, history, social science, technology, etc.). Computing topics are welcome but should not dominate.
-- Style: clear expository prose, like a short textbook or magazine article. No glossary, no questions, no headings inside the text.${avoid}`
+## Passage
+- Level: CEFR ${cefr}. Mostly vocabulary of this level, plus roughly 8-12 words a step above it that are typical of TOEFL academic reading. Technical terms of the field are fine.
+- Length: ${words} words in 3-4 paragraphs.
+- Topic: an academic subject in the style of TOEFL reading (natural science, history, social science, arts, technology, etc.). Computing topics are welcome but should not dominate.
+- Style: clear expository prose, like a short textbook or magazine article. No glossary, no headings inside the text.${avoid}
+
+## Questions
+- Exactly 5 multiple-choice questions in the style of the TOEFL iBT "Read an Academic Passage" task, each with exactly 4 choices and exactly one correct answer.
+- Mix the types: at least one factual, one inference and one vocabulary question; the other two from negative factual ("Which is NOT mentioned...") and rhetorical purpose ("Why does the author mention...").
+- Make the wrong choices plausible to someone who read carelessly, but clearly wrong for someone who understood the passage.
+- Match the difficulty of the questions to the level above.
+- Questions and choices in English. explanation_ja: 2-3 sentences in Japanese explaining why the answer is correct (and, if useful, why a tempting wrong choice is wrong).
+- evidence: the one sentence of the passage that the answer is based on, copied exactly, character for character.
+
+## Read-aloud sentences
+- aloud: 5 sentences from the passage that are good for reading aloud (natural rhythm, useful structures), each copied exactly.`
 	});
+
+	if (out.questions.length < 5)
+		throw new Error(`問題が ${out.questions.length} 問しかありませんでした`);
+	const questions = out.questions.slice(0, 5).map((q) => {
+		if (q.choices.length !== 4 || q.answer < 0 || q.answer > 3) {
+			throw new Error(`問題の形がおかしいです: ${q.question}`);
+		}
+		// AI は正解を同じ位置に置きがちなので、選択肢の順番をこちらで混ぜる
+		const order = shuffle([0, 1, 2, 3]);
+		return {
+			type: q.type,
+			question: q.question,
+			choices: order.map((i) => q.choices[i]),
+			answer: order.indexOf(q.answer),
+			explanationJa: q.explanation_ja,
+			evidence: q.evidence
+		};
+	});
+
+	return {
+		title: out.title,
+		topic: out.topic,
+		paragraphs: out.paragraphs.map((p) => p.trim()).filter(Boolean),
+		questions,
+		aloud: out.aloud.slice(0, 5)
+	};
 }
 
-// ---------------------------------------------------------------- 答え合わせ
+function shuffle<T>(xs: T[]): T[] {
+	const a = [...xs];
+	for (let i = a.length - 1; i > 0; i--) {
+		const j = Math.floor(Math.random() * (i + 1));
+		[a[i], a[j]] = [a[j], a[i]];
+	}
+	return a;
+}
+
+// ---------------------------------------------------------------- 単語の意味
 
 const GlossSchema = z.object({
 	items: z.array(
