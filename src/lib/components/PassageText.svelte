@@ -121,8 +121,8 @@
 		padding: 0.15em 0;
 	}
 	.word.marked {
-		background: var(--mark);
-		box-shadow: 0 0 0 0.12em var(--mark);
+		/* 背景を塗ると文の構造が取りづらくなるので、文字の色だけ変える */
+		color: var(--mark);
 	}
 	.word:focus {
 		outline: none;
