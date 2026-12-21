@@ -1,0 +1,8 @@
+{
+	"name": "soymilk",
+	"short_name": "soymilk",
+	"start_url": "/",
+	"display": "standalone",
+	"background_color": "#fdfcf8",
+	"theme_color": "#fdfcf8"
+}
