@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { HighlightView, PassageView } from '#lib/types.ts';
+	import Icon from './Icon.svelte';
 
 	type Evidence = { number: number; start: number; end: number };
 
@@ -9,8 +10,8 @@
 		isMarked,
 		glossOf,
 		evidence,
-		onToggle,
-		onGloss
+		onGloss,
+		onRemove
 	}: {
 		passage: PassageView;
 		checked: boolean;
@@ -18,10 +19,10 @@
 		glossOf: (i: number) => HighlightView | undefined;
 		/** 本文に印を付ける根拠の文 */
 		evidence: Evidence[];
-		/** 答え合わせの前: ハイライトの付け外し */
-		onToggle: (i: number) => void;
-		/** 答え合わせのあと: 新しい単語の意味を調べる。失敗したら false */
+		/** 新しくタップした単語の意味を調べる。失敗したら false */
 		onGloss: (i: number) => Promise<boolean>;
+		/** わからなかった単語から外す。失敗したら false */
+		onRemove: (i: number) => Promise<boolean>;
 	} = $props();
 
 	// 吹き出しを出している単語の position
@@ -31,8 +32,8 @@
 	// 根拠の文の最後のトークンのあとに付ける「Q4」のバッジ
 	const badgesAfter = (i: number) => evidence.filter((e) => e.end === i).map((e) => e.number);
 
+	// 単語をタップできるのは答え合わせのあとだけ (読んでいる間は本番と同じく読むことに集中する)
 	async function tap(i: number) {
-		if (!checked) return onToggle(i);
 		if (open === i) {
 			open = null;
 			return;
@@ -41,24 +42,46 @@
 		if (!glossOf(i) && !(await onGloss(i)) && open === i) open = null;
 	}
 
-	/** 吹き出しが本文の枠からはみ出さないように左右をずらす */
-	function clamp(el: HTMLElement) {
-		const frame = el.closest('.pane')?.getBoundingClientRect() ?? {
-			left: 0,
-			right: document.documentElement.clientWidth
+	async function remove(i: number) {
+		if (await onRemove(i)) open = null;
+	}
+
+	/**
+	 * 吹き出しが見えている範囲からはみ出さないようにする。
+	 * 下に入りきらなければ単語の上に出し、左右にはみ出すならずらす。
+	 * 意味を調べ終わって中身が変わったら測り直すので、中身を引数に取る。
+	 */
+	function place(content: unknown) {
+		return (el: HTMLElement) => {
+			void content;
+			el.style.translate = '';
+			el.style.top = '';
+			el.style.bottom = '';
+			// 見えている範囲 = 本文の枠 (2列のときはスクロールする枠) と画面の重なり
+			const pane = el.closest('.pane')?.getBoundingClientRect();
+			const view = document.documentElement;
+			const frame = {
+				left: Math.max(pane?.left ?? 0, 0),
+				right: Math.min(pane?.right ?? Infinity, view.clientWidth),
+				bottom: Math.min(pane?.bottom ?? Infinity, window.innerHeight)
+			};
+			const margin = 8;
+			if (el.getBoundingClientRect().bottom > frame.bottom - margin) {
+				el.style.top = 'auto';
+				el.style.bottom = 'calc(100% + 10px)';
+			}
+			const r = el.getBoundingClientRect();
+			let shift = 0;
+			if (r.right > frame.right - margin) shift = frame.right - margin - r.right;
+			if (r.left + shift < frame.left + margin) shift = frame.left + margin - r.left;
+			el.style.translate = `${shift}px 0`;
 		};
-		const r = el.getBoundingClientRect();
-		const margin = 8;
-		let shift = 0;
-		if (r.right > frame.right - margin) shift = frame.right - margin - r.right;
-		if (r.left + shift < frame.left + margin) shift = frame.left + margin - r.left;
-		el.style.translate = `${shift}px 0`;
 	}
 </script>
 
 <svelte:window
 	onclick={(e) => {
-		if (!(e.target as Element).closest('.word')) open = null;
+		if (!(e.target as Element).closest('.word, .pop')) open = null;
 	}}
 />
 
@@ -69,17 +92,18 @@
 	{#each passage.paragraphs as tokens, pi (pi)}
 		<!-- 単語・空白・記号を1つずつ並べるので、タグのあいだに空白や改行を入れない (入れると本文に余計な空白が出る) -->
 		<!-- prettier-ignore -->
-		<p class="paragraph">{#each tokens as t (t.i)}{#if t.isWord}<span class="anchor"><span
+		<p class="paragraph">{#each tokens as t (t.i)}{#if t.isWord && checked}<span class="anchor"><span
 			role="button"
 			tabindex="0"
 			data-i={t.i}
 			class={['word', isMarked(t.i) && 'marked', inEvidence(t.i) && 'ev']}
-			aria-pressed={checked ? undefined : isMarked(t.i)}
-			aria-expanded={checked ? open === t.i : undefined}
+			aria-expanded={open === t.i}
 			onclick={() => tap(t.i)}
 			onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), tap(t.i))}>{t.text}</span>{#if open === t.i}<span
-			role="tooltip" class="pop" {@attach clamp}><strong>{glossOf(t.i)?.lemma ?? t.text}</strong><span
-			lang="ja">{glossOf(t.i)?.meaningJa ?? '…'}</span></span>{/if}</span>{:else if inEvidence(t.i)}<span
+			role="dialog" class="pop" {@attach place(glossOf(t.i)?.meaningJa)}><strong>{glossOf(t.i)?.lemma ?? t.text}</strong><span
+			lang="ja">{glossOf(t.i)?.meaningJa ?? '…'}</span>{#if glossOf(t.i)}<button
+			type="button" class="remove" aria-label="Remove" onclick={() => remove(t.i)}><Icon
+			name="close" size={16} /></button>{/if}</span>{/if}</span>{:else if inEvidence(t.i)}<span
 			class="ev" data-i={t.i}>{t.text}</span>{:else}{t.text}{/if}{#each badgesAfter(t.i) as n (n)}<span
 			class="badge">Q{n}</span>{/each}{/each}</p>
 	{/each}
@@ -148,7 +172,7 @@
 		z-index: 2;
 		width: max-content;
 		max-width: 16rem;
-		padding: 10px 14px;
+		padding: 10px 40px 10px 14px;
 		border-radius: 10px;
 		background: var(--pop);
 		box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
@@ -160,5 +184,21 @@
 	}
 	.pop strong {
 		font-size: 16px;
+	}
+	/* 右上の ×: わからなかった単語から外す */
+	.remove {
+		position: absolute;
+		top: 4px;
+		right: 4px;
+		width: 32px;
+		height: 32px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		border: none;
+		border-radius: 8px;
+		background: transparent;
+		color: var(--muted);
+		cursor: pointer;
 	}
 </style>

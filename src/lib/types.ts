@@ -9,7 +9,9 @@ export type PassageView = {
 	paragraphs: Token[][];
 	highlights: HighlightView[];
 	questions: QuestionView[];
-	/** 正答数。答え合わせ前は null */
+	/** 単語テスト (フェーズ2a-2 より前の英文には無い) */
+	wordQuestions: WordQuestionView[];
+	/** 読解問題の正答数。答え合わせ前は null */
 	score: number | null;
 };
 
@@ -34,6 +36,19 @@ export type QuestionView = {
 		/** 根拠の文が本文のどのトークンからどのトークンまでか。見つからなければ null */
 		evidence: { start: number; end: number } | null;
 	} | null;
+};
+
+/** 単語テスト。答え合わせ前は result が null */
+export type WordQuestionView = {
+	number: number;
+	/** 本文での形 (問題の文の中で太字にする) */
+	surface: string;
+	lemma: string;
+	sentence: string;
+	/** 日本語の選択肢 4 つ。「わからない」は画面で足す (番号 4) */
+	choices: string[];
+	chosen: number | null;
+	result: { answer: number } | null;
 };
 
 /** 今日の進み具合 */

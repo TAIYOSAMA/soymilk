@@ -1,20 +1,24 @@
 <script lang="ts">
 	import type { SvelteSet } from 'svelte/reactivity';
-	import type { QuestionView } from '#lib/types.ts';
+	import type { QuestionView, WordQuestionView } from '#lib/types.ts';
 	import Icon from './Icon.svelte';
 
 	let {
 		questions,
+		wordQuestions,
 		score,
 		open,
 		onEvidence
 	}: {
 		questions: QuestionView[];
+		wordQuestions: WordQuestionView[];
 		score: number;
 		/** 解説を開いている問題の番号 (開いている問題の根拠だけ本文に印を付ける) */
 		open: SvelteSet<number>;
 		onEvidence: (start: number) => void;
 	} = $props();
+
+	const wordScore = $derived(wordQuestions.filter((w) => w.chosen === w.result?.answer).length);
 </script>
 
 <section>
@@ -26,6 +30,27 @@
 		{/if}
 	{/each}
 </section>
+
+{#if wordQuestions.length > 0}
+	<section>
+		<h2>Vocabulary <span class="count">{wordScore} / {wordQuestions.length}</span></h2>
+		<ul class="words">
+			{#each wordQuestions as w (w.number)}
+				{#if w.result}
+					<li>
+						{#if w.chosen === w.result.answer}
+							<Icon name="correct" color="var(--ok)" />
+						{:else}
+							<Icon name="wrong" color="var(--ng)" />
+						{/if}
+						<span class="word">{w.lemma}</span>
+						<span class="meaning" lang="ja">{w.choices[w.result.answer]}</span>
+					</li>
+				{/if}
+			{/each}
+		</ul>
+	</section>
+{/if}
 
 {#snippet result(q: QuestionView, r: NonNullable<QuestionView['result']>)}
 	<details
@@ -77,6 +102,35 @@
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
+	}
+	h2 {
+		margin: 0 0 4px;
+		font-size: 18px;
+	}
+	.count {
+		font-size: 13px;
+		color: var(--muted);
+		font-weight: 400;
+	}
+	.words {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+	.words li {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 10px 0;
+		border-bottom: 1px solid var(--line);
+	}
+	.words .word {
+		font-weight: 700;
+	}
+	.words .meaning {
+		flex: 1;
+		min-width: 0;
+		color: var(--muted);
 	}
 	.score {
 		margin: 0 0 10px;

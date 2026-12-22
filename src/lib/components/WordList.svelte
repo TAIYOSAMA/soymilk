@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { splitAround } from '#lib/text.ts';
 	import type { HighlightView } from '#lib/types.ts';
 
 	let { highlights }: { highlights: HighlightView[] } = $props();
@@ -8,15 +9,8 @@
 		highlights
 			.filter((h) => h.meaningJa)
 			.toSorted((a, b) => a.position - b.position)
-			.map((h) => ({ ...h, parts: splitSentence(h.sentence, h.surface) }))
+			.map((h) => ({ ...h, parts: splitAround(h.sentence, h.surface) }))
 	);
-
-	/** 例文の中の単語を太字にするため、前・単語・後に分ける */
-	function splitSentence(sentence: string, word: string): [string, string, string] {
-		const at = sentence.indexOf(word);
-		if (at < 0) return [sentence, '', ''];
-		return [sentence.slice(0, at), word, sentence.slice(at + word.length)];
-	}
 </script>
 
 {#if words.length > 0}

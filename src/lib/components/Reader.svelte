@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { SvelteSet } from 'svelte/reactivity';
 	import { refreshAll } from '$app/navigation';
-	import { post } from '#lib/api.ts';
+	import { del, post } from '#lib/api.ts';
 	import type { HighlightView, PassageView } from '#lib/types.ts';
 	import PassageText from './PassageText.svelte';
 	import Questions from './Questions.svelte';
@@ -14,8 +14,6 @@
 
 	// svelte-ignore state_referenced_locally
 	const checked = passage.status === 'checked';
-	// svelte-ignore state_referenced_locally
-	const marked = new SvelteSet(passage.highlights.map((h) => h.position));
 	// svelte-ignore state_referenced_locally
 	const highlights = $state<HighlightView[]>(passage.highlights);
 	// 解説を開いている問題。最初は間違えた問題だけ開く
@@ -38,25 +36,6 @@
 		timer = setTimeout(() => (message = ''), 3000);
 	}
 
-	/** 答え合わせの前: 先に画面を変えてからサーバーに送る (失敗したら元に戻す) */
-	async function toggle(i: number) {
-		const was = marked.has(i);
-		if (was) marked.delete(i);
-		else marked.add(i);
-		try {
-			const r = await post<{ highlighted: boolean }>('/api/highlights', {
-				passageId: passage.id,
-				position: i
-			});
-			if (r.highlighted) marked.add(i);
-			else marked.delete(i);
-		} catch {
-			if (was) marked.add(i);
-			else marked.delete(i);
-			notify("Couldn't save.");
-		}
-	}
-
 	/** 答え合わせのあと: 新しくタップした単語の意味を調べる */
 	async function gloss(i: number): Promise<boolean> {
 		try {
@@ -68,12 +47,24 @@
 				const at = highlights.findIndex((h) => h.position === i);
 				if (at >= 0) highlights[at] = r.highlight;
 				else highlights.push(r.highlight);
-				marked.add(i);
 			}
 			if (!r.highlight?.meaningJa) throw new Error('no gloss');
 			return true;
 		} catch {
 			notify("Couldn't look it up.");
+			return false;
+		}
+	}
+
+	/** わからなかった単語から外す */
+	async function remove(i: number): Promise<boolean> {
+		try {
+			await del('/api/highlights', { passageId: passage.id, position: i });
+			const at = highlights.findIndex((h) => h.position === i);
+			if (at >= 0) highlights.splice(at, 1);
+			return true;
+		} catch {
+			notify("Couldn't remove.");
 			return false;
 		}
 	}
@@ -103,10 +94,10 @@
 			{passage}
 			{checked}
 			{evidence}
-			isMarked={(i) => marked.has(i)}
+			isMarked={(i) => highlights.some((h) => h.position === i)}
 			glossOf={(i) => highlights.find((h) => h.position === i && h.meaningJa)}
-			onToggle={toggle}
 			onGloss={gloss}
+			onRemove={remove}
 		/>
 	</div>
 
@@ -114,6 +105,7 @@
 		{#if checked}
 			<Results
 				questions={passage.questions}
+				wordQuestions={passage.wordQuestions}
 				score={passage.score ?? 0}
 				{open}
 				onEvidence={scrollToEvidence}
@@ -121,7 +113,12 @@
 			<WordList {highlights} />
 			<button type="button" class="primary" disabled={leaving} onclick={next}>Next</button>
 		{:else}
-			<Questions passageId={passage.id} questions={passage.questions} onError={notify} />
+			<Questions
+				passageId={passage.id}
+				questions={passage.questions}
+				wordQuestions={passage.wordQuestions}
+				onError={notify}
+			/>
 		{/if}
 	</div>
 </div>

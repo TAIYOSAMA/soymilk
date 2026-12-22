@@ -61,6 +61,19 @@ const PassageSchema = z.object({
 			})
 		)
 		.describe('読解問題ちょうど5問'),
+	words: z
+		.array(
+			z.object({
+				word: z.string().describe('本文に出てくる形のまま、1語だけ (例: "eroded")'),
+				sentence: z.string().describe('その単語を含む本文の1文を、一字一句そのままコピーしたもの'),
+				lemma: z.string().describe('辞書の見出し語の形 (原形)。固有名詞以外は小文字'),
+				choices: z
+					.array(z.string())
+					.describe('日本語の意味の選択肢ちょうど4つ。1つだけがこの文での意味'),
+				answer: z.number().int().describe('この文での意味の選択肢の番号 (0〜3)')
+			})
+		)
+		.describe('単語テストちょうど5問'),
 	aloud: z
 		.array(z.string())
 		.describe('音読の練習に向く本文の文を5つ。本文からそのまま一字一句コピーする')
@@ -77,6 +90,13 @@ export type GeneratedPassage = {
 		answer: number;
 		explanationJa: string;
 		evidence: string;
+	}[];
+	words: {
+		word: string;
+		sentence: string;
+		lemma: string;
+		choices: string[];
+		answer: number;
 	}[];
 	aloud: string[];
 };
@@ -95,7 +115,7 @@ export async function generatePassage(
 		effort: 'medium',
 		system:
 			'You write short reading passages and TOEFL iBT-style reading questions for a Japanese university student preparing for the TOEFL iBT. ' +
-			'The student reads the passage on a phone, taps words they do not know, answers the questions without a dictionary, and then checks the answers.',
+			'The student reads the passage without a dictionary, answers the reading questions and a short vocabulary quiz, and then checks the answers.',
 		prompt: `Write the next passage and its questions.
 
 ## Passage
@@ -111,6 +131,12 @@ export async function generatePassage(
 - Match the difficulty of the questions to the level above.
 - Questions and choices in English. explanation_ja: 2-3 sentences in Japanese explaining why the answer is correct (and, if useful, why a tempting wrong choice is wrong).
 - evidence: the one sentence of the passage that the answer is based on, copied exactly, character for character.
+
+## Vocabulary quiz
+- Exactly 5 single words from the passage that are worth learning for the TOEFL and a step above the level above (the student may well not know them). Not proper nouns, not words every learner knows, and not the word used in the vocabulary reading question.
+- word: the word exactly as it appears in the passage (one word, same inflection). sentence: the passage sentence containing it, copied exactly. lemma: its dictionary form.
+- choices: 4 short Japanese meanings (e.g. 「浸食する」). Exactly one is the meaning the word has in this sentence.
+- The 3 wrong choices must not be guessable by elimination: use other senses of the same word, meanings of words that look or sound similar, or meanings that would fit the grammar of the sentence. Same part of speech and similar length as the correct one.
 
 ## Read-aloud sentences
 - aloud: 5 sentences from the passage that are good for reading aloud (natural rhythm, useful structures), each copied exactly.`
@@ -134,11 +160,27 @@ export async function generatePassage(
 		};
 	});
 
+	// 単語テストは形がおかしいものを捨てる (英文と読解問題は使えるので、全体は失敗にしない)
+	const quiz = out.words
+		.filter((w) => w.choices.length === 4 && w.answer >= 0 && w.answer <= 3 && /^\S+$/.test(w.word))
+		.slice(0, 5)
+		.map((w) => {
+			const order = shuffle([0, 1, 2, 3]);
+			return {
+				word: w.word,
+				sentence: w.sentence,
+				lemma: w.lemma,
+				choices: order.map((i) => w.choices[i]),
+				answer: order.indexOf(w.answer)
+			};
+		});
+
 	return {
 		title: out.title,
 		topic: out.topic,
 		paragraphs: out.paragraphs.map((p) => p.trim()).filter(Boolean),
 		questions,
+		words: quiz,
 		aloud: out.aloud.slice(0, 5)
 	};
 }

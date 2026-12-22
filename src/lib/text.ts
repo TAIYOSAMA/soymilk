@@ -96,6 +96,32 @@ export function findSentence(body: string, quote: string): SentenceSpan | null {
 	);
 }
 
+/**
+ * AI が単語テストに選んだ単語が、本文の何番目のトークンかを探す。
+ * まず AI が引用した文の中で探し、文が見つからなければ本文全体の最初の出現を使う。
+ * 大文字・小文字は区別しない。見つからなければ null。
+ */
+export function findWord(body: string, sentence: string, word: string): number | null {
+	const w = normalize(word);
+	const tokens = tokenize(body)
+		.flat()
+		.filter((t) => t.isWord && normalize(t.text) === w);
+	const span = findSentence(body, sentence);
+	const inSentence = span && tokens.find((t) => span.start <= t.i && t.i <= span.end);
+	return (inSentence || tokens[0])?.i ?? null;
+}
+
+/**
+ * 例文の中の単語を太字にするため、前・単語・後の3つに分ける。
+ * "an" が "plant" の中に見つかるようなことがないよう、単語の切れ目で探す。見つからなければ [文, '', '']。
+ */
+export function splitAround(sentence: string, word: string): [string, string, string] {
+	const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	const m = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'u').exec(sentence);
+	if (!m) return [sentence, '', ''];
+	return [sentence.slice(0, m.index), m[0], sentence.slice(m.index + m[0].length)];
+}
+
 function normalize(s: string): string {
 	return s
 		.toLowerCase()

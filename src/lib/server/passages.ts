@@ -1,12 +1,28 @@
 import { and, asc, count, desc, eq, gte, inArray, isNull, lt, ne, sql } from 'drizzle-orm';
 import { error } from '@sveltejs/kit';
 import { db } from './db';
-import { highlights, passages, questions, settings, type Passage } from './db/schema';
-import { generatePassage, glossWords } from './ai';
-import { findSentence, tokenize, wordAt } from '#lib/text.ts';
+import {
+	DONT_KNOW,
+	highlights,
+	passages,
+	questions,
+	settings,
+	wordQuestions,
+	type Passage
+} from './db/schema';
+import { generatePassage, glossWords, type GeneratedPassage } from './ai';
+
+type GeneratedWord = GeneratedPassage['words'][number];
+import { findSentence, findWord, tokenize, wordAt } from '#lib/text.ts';
 import { levelAfter } from '#lib/level.ts';
 import { dayRange, toSqlUtc } from '#lib/day.ts';
-import type { HighlightView, PassageView, Progress, QuestionView } from '#lib/types.ts';
+import type {
+	HighlightView,
+	PassageView,
+	Progress,
+	QuestionView,
+	WordQuestionView
+} from '#lib/types.ts';
 
 // ---------------------------------------------------------------- 設定と進み具合
 
@@ -87,6 +103,15 @@ export function generateNext(): Promise<PassageView> {
 			recent.map((r) => r.title)
 		);
 
+		const body = gen.paragraphs.join('\n\n');
+		// 単語テストの単語が本文の何番目のトークンかを探す。見つからない単語と、同じ位置の重複は捨てる
+		const words: (GeneratedWord & { position: number; sentence: string })[] = [];
+		for (const w of gen.words) {
+			const position = findWord(body, w.sentence, w.word);
+			if (position === null || words.some((x) => x.position === position)) continue;
+			words.push({ ...w, position, sentence: wordAt(body, position)?.sentence ?? w.sentence });
+		}
+
 		// 英文と問題は必ずセットで保存する (片方だけ残らないようにトランザクションにする)。
 		// node:sqlite は同期的に動くドライバなので、トランザクションの中は await せず .get() / .run() で書く。
 		const row = db.transaction((tx) => {
@@ -96,7 +121,7 @@ export function generateNext(): Promise<PassageView> {
 					level,
 					topic: gen.topic,
 					title: gen.title,
-					body: gen.paragraphs.join('\n\n'),
+					body,
 					aloudCandidates: gen.aloud
 				})
 				.returning()
@@ -115,6 +140,22 @@ export function generateNext(): Promise<PassageView> {
 					}))
 				)
 				.run();
+			if (words.length > 0) {
+				tx.insert(wordQuestions)
+					.values(
+						words.map((w, i) => ({
+							passageId: p.id,
+							number: i + 1,
+							position: w.position,
+							surface: w.word,
+							lemma: w.lemma,
+							sentence: w.sentence,
+							choices: w.choices,
+							answer: w.answer
+						}))
+					)
+					.run();
+			}
 			return p;
 		});
 		return toView(row);
@@ -141,16 +182,9 @@ export async function toggleHighlight(
 	const where = and(eq(highlights.passageId, passageId), eq(highlights.position, position));
 	const [existing] = await db.select().from(highlights).where(where);
 
-	if (passage.status === 'reading') {
-		if (existing) {
-			await db.delete(highlights).where(eq(highlights.id, existing.id));
-			return { highlighted: false };
-		}
-		await db.insert(highlights).values({ passageId, position, ...word });
-		return { highlighted: true };
-	}
+	// 読んでいる間は本番と同じく単語を選ばない (フェーズ2a-2)
+	if (passage.status === 'reading') error(409, '答え合わせの前はタップできません');
 
-	// 答え合わせのあと
 	if (existing?.meaningJa) return { highlighted: true, highlight: toHighlightView(existing) };
 	// 新しい単語か、答え合わせのときに意味を調べ損ねた単語
 	const [item] = await glossWords(passage.body, [{ position, ...word }]);
@@ -164,27 +198,70 @@ export async function toggleHighlight(
 	return { highlighted: true, highlight: toHighlightView(row) };
 }
 
-/** 選んだ答えを保存する (答え合わせの前なら何度でも変えられる) */
-export async function answerQuestion(passageId: number, number: number, choice: number) {
+/** わからなかった単語から外す (答え合わせのあと。押し間違いや、確認したかっただけの単語のため) */
+export async function removeHighlight(passageId: number, position: number) {
+	const passage = await getPassage(passageId);
+	if (passage.status === 'reading') error(409, '答え合わせの前は外せません');
+	await db
+		.delete(highlights)
+		.where(and(eq(highlights.passageId, passageId), eq(highlights.position, position)));
+}
+
+/**
+ * 選んだ答えを保存する (答え合わせの前なら何度でも変えられる)。
+ * kind が reading なら読解問題 (0〜3)、word なら単語テスト (0〜3、4 は「わからない」)。
+ */
+export async function answerQuestion(
+	passageId: number,
+	kind: 'reading' | 'word',
+	number: number,
+	choice: number
+) {
 	const passage = await getPassage(passageId);
 	if (passage.status !== 'reading') error(409, '答え合わせのあとは変えられません');
-	if (choice < 0 || choice > 3) error(400, 'choice は 0〜3');
+	const table = kind === 'reading' ? questions : wordQuestions;
+	const max = kind === 'reading' ? 3 : DONT_KNOW;
+	if (choice < 0 || choice > max) error(400, `choice は 0〜${max}`);
 	const updated = await db
-		.update(questions)
+		.update(table)
 		.set({ chosen: choice })
-		.where(and(eq(questions.passageId, passageId), eq(questions.number, number)))
-		.returning({ id: questions.id });
+		.where(and(eq(table.passageId, passageId), eq(table.number, number)))
+		.returning({ id: table.id });
 	if (updated.length === 0) error(404, `問題 ${number} がありません`);
 }
 
-/** 答え合わせ: 単語の意味を調べて保存し、英文を checked にして、裏で次の英文を作り始める */
+/**
+ * 答え合わせ: 単語テストで間違えた単語を「わからなかった単語」に入れ、英文を checked にして、
+ * 裏で次の英文を作り始める
+ */
 export async function checkPassage(passageId: number) {
 	const passage = await getPassage(passageId);
 	if (passage.status !== 'reading') return; // 2回押されても大丈夫なように
 
 	const qs = await db.select().from(questions).where(eq(questions.passageId, passageId));
-	if (qs.some((q) => q.chosen == null)) error(400, '全部の問題に答えてください');
+	const ws = await db.select().from(wordQuestions).where(eq(wordQuestions.passageId, passageId));
+	if ([...qs, ...ws].some((q) => q.chosen == null)) error(400, '全部の問題に答えてください');
 
+	// 単語テストで間違えた・「わからない」を選んだ単語。意味は正解の選択肢を使う
+	const missed = ws.filter((w) => w.chosen !== w.answer);
+	if (missed.length > 0) {
+		await db
+			.insert(highlights)
+			.values(
+				missed.map((w) => ({
+					passageId,
+					position: w.position,
+					surface: w.surface,
+					lemma: w.lemma,
+					meaningJa: w.choices[w.answer],
+					sentence: w.sentence,
+					source: 'word_test' as const
+				}))
+			)
+			.onConflictDoNothing();
+	}
+
+	// フェーズ2a までに読みながらタップして、まだ意味を調べていない単語
 	const pending = await db
 		.select()
 		.from(highlights)
@@ -251,6 +328,12 @@ async function toView(p: Passage): Promise<PassageView> {
 		.where(eq(questions.passageId, p.id))
 		.orderBy(asc(questions.number));
 
+	const ws = await db
+		.select()
+		.from(wordQuestions)
+		.where(eq(wordQuestions.passageId, p.id))
+		.orderBy(asc(wordQuestions.number));
+
 	const checked = p.status !== 'reading';
 	const questionViews: QuestionView[] = qs.map((q) => {
 		const span = checked ? findSentence(p.body, q.evidence) : null;
@@ -277,6 +360,15 @@ async function toView(p: Passage): Promise<PassageView> {
 		paragraphs: tokenize(p.body),
 		highlights: hs.map(toHighlightView),
 		questions: questionViews,
+		wordQuestions: ws.map((w): WordQuestionView => ({
+			number: w.number,
+			surface: w.surface,
+			lemma: w.lemma,
+			sentence: w.sentence,
+			choices: w.choices,
+			chosen: w.chosen,
+			result: checked ? { answer: w.answer } : null
+		})),
 		score: checked ? qs.filter((q) => q.chosen === q.answer).length : null
 	};
 }
