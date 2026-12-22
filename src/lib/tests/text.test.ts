@@ -1,6 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findSentence, findWord, sentenceSpans, splitAround, tokenize, wordAt } from '../text.ts';
+import {
+	findSentence,
+	findWord,
+	aloudSpans,
+	sentenceSpans,
+	splitAround,
+	tokenize,
+	wordAt
+} from '../text.ts';
 
 const body = "Bees don't sleep much. They carry out tasks quickly.\n\nSecond paragraph here.";
 
@@ -41,4 +49,15 @@ test('単語テストの単語の位置 (引用した文の中を優先し、大
 test('例文の中の単語を単語の切れ目で探す', () => {
 	assert.deepEqual(splitAround('A plant needs an hour.', 'an'), ['A plant needs ', 'an', ' hour.']);
 	assert.deepEqual(splitAround('No match here.', 'an'), ['No match here.', '', '']);
+});
+
+test('音読する文: AI が選んだ文を本文の文に合わせ、重複を除いて本文の順に並べる', () => {
+	const body3 = 'One alpha. Two beta gamma. Three delta. Four epsilon.\n\nFive zeta.';
+	assert.deepEqual(
+		aloudSpans(body3, ['Five zeta.', 'Two  beta gamma.', 'Not in the text.', 'Five zeta.']).map(
+			(s) => s.text
+		),
+		['Two beta gamma.', 'Five zeta.']
+	);
+	assert.equal(aloudSpans(body3, ['One alpha.', 'Two beta gamma.', 'Five zeta.'], 2).length, 2);
 });

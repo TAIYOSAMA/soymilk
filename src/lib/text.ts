@@ -112,6 +112,19 @@ export function findWord(body: string, sentence: string, word: string): number |
 }
 
 /**
+ * 音読する文 (フェーズ2b)。AI が英文を作るときに選んだ文を本文の文に合わせ、本文の順に並べる。
+ * お手本の音声もこの順番 (0〜4) で作るので、画面と音声で同じ関数を使う。
+ */
+export function aloudSpans(body: string, candidates: string[], count = 5): SentenceSpan[] {
+	const picked: SentenceSpan[] = [];
+	for (const c of candidates) {
+		const s = findSentence(body, c);
+		if (s && !picked.some((p) => p.start === s.start)) picked.push(s);
+	}
+	return picked.sort((a, b) => a.start - b.start).slice(0, count);
+}
+
+/**
  * 例文の中の単語を太字にするため、前・単語・後の3つに分ける。
  * "an" が "plant" の中に見つかるようなことがないよう、単語の切れ目で探す。見つからなければ [文, '', '']。
  */

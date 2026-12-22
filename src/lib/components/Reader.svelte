@@ -5,6 +5,7 @@
 	import type { HighlightView, PassageView } from '#lib/types.ts';
 	import PassageText from './PassageText.svelte';
 	import Questions from './Questions.svelte';
+	import ReadAloud from './ReadAloud.svelte';
 	import Results from './Results.svelte';
 	import WordList from './WordList.svelte';
 
@@ -111,6 +112,12 @@
 				onEvidence={scrollToEvidence}
 			/>
 			<WordList {highlights} />
+			<ReadAloud
+				passageId={passage.id}
+				paragraphs={passage.paragraphs}
+				aloud={passage.aloud}
+				isMarked={(i) => highlights.some((h) => h.position === i)}
+			/>
 			<button type="button" class="primary" disabled={leaving} onclick={next}>Next</button>
 		{:else}
 			<Questions

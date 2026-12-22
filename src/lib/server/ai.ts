@@ -76,7 +76,7 @@ const PassageSchema = z.object({
 		.describe('単語テストちょうど5問'),
 	aloud: z
 		.array(z.string())
-		.describe('音読の練習に向く本文の文を5つ。本文からそのまま一字一句コピーする')
+		.describe('本文の要になる大事な文を5つ (音読する)。本文からそのまま一字一句コピーする')
 });
 
 export type GeneratedPassage = {
@@ -139,7 +139,7 @@ export async function generatePassage(
 - The 3 wrong choices must not be guessable by elimination: use other senses of the same word, meanings of words that look or sound similar, or meanings that would fit the grammar of the sentence. Same part of speech and similar length as the correct one.
 
 ## Read-aloud sentences
-- aloud: 5 sentences from the passage that are good for reading aloud (natural rhythm, useful structures), each copied exactly.`
+- aloud: the 5 most important sentences of the passage: the ones that carry its key ideas, which the student should remember and will read aloud after the questions. Prefer sentences with natural rhythm and useful structures. Copy each one exactly, character for character, and pick 5 different sentences.`
 	});
 
 	if (out.questions.length < 5)

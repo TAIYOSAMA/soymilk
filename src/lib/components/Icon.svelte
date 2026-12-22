@@ -4,7 +4,11 @@
 		name,
 		size = 20,
 		color = 'currentColor'
-	}: { name: 'correct' | 'wrong' | 'chevron' | 'close'; size?: number; color?: string } = $props();
+	}: {
+		name: 'correct' | 'wrong' | 'chevron' | 'close' | 'play' | 'stop';
+		size?: number;
+		color?: string;
+	} = $props();
 </script>
 
 <svg
@@ -22,6 +26,14 @@
 		<circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.8 2.8L16 10" />
 	{:else if name === 'wrong'}
 		<circle cx="12" cy="12" r="9" /><path d="m9 9 6 6M15 9l-6 6" />
+	{:else if name === 'play'}
+		<path
+			fill={color}
+			stroke="none"
+			d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"
+		/>
+	{:else if name === 'stop'}
+		<rect fill={color} stroke="none" x="6" y="6" width="12" height="12" rx="2" />
 	{:else if name === 'close'}
 		<path d="M6 6l12 12M18 6 6 18" />
 	{:else}

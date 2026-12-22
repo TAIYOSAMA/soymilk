@@ -11,6 +11,8 @@ export type PassageView = {
 	questions: QuestionView[];
 	/** 単語テスト (フェーズ2a-2 より前の英文には無い) */
 	wordQuestions: WordQuestionView[];
+	/** 音読する文 (本文のトークンの範囲)。答え合わせ前は空 */
+	aloud: { start: number; end: number }[];
 	/** 読解問題の正答数。答え合わせ前は null */
 	score: number | null;
 };

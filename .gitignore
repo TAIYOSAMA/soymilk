@@ -31,3 +31,7 @@ vite.config.ts.timestamp-*
 # SQLite の WAL ファイル
 *.db-shm
 *.db-wal
+
+# 音読のお手本の音声と、読み上げモデルのダウンロード先
+/audio
+/.cache

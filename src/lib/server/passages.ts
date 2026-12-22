@@ -13,7 +13,8 @@ import {
 import { generatePassage, glossWords, type GeneratedPassage } from './ai';
 
 type GeneratedWord = GeneratedPassage['words'][number];
-import { findSentence, findWord, tokenize, wordAt } from '#lib/text.ts';
+import { aloudSpans, findSentence, findWord, tokenize, wordAt } from '#lib/text.ts';
+import { makeAudio, removeAudio } from './tts';
 import { levelAfter } from '#lib/level.ts';
 import { dayRange, toSqlUtc } from '#lib/day.ts';
 import type {
@@ -72,7 +73,9 @@ export async function getCurrentPassage(): Promise<PassageView | null> {
 		.where(ne(passages.status, 'done'))
 		.orderBy(asc(passages.id))
 		.limit(1);
-	return p ? toView(p) : null;
+	if (!p) return null;
+	ensureAudio(p);
+	return toView(p);
 }
 
 // 生成が同時に2回走らないように、生成中の Promise を覚えておく
@@ -90,7 +93,10 @@ export function generateNext(): Promise<PassageView> {
 			.where(eq(passages.status, 'reading'))
 			.orderBy(asc(passages.id))
 			.limit(1);
-		if (waiting) return toView(waiting);
+		if (waiting) {
+			ensureAudio(waiting);
+			return toView(waiting);
+		}
 
 		const level = await currentLevel();
 		const recent = await db
@@ -158,6 +164,8 @@ export function generateNext(): Promise<PassageView> {
 			}
 			return p;
 		});
+		// 音読のお手本の音声を裏で作り始める (読んで問題を解いている間にできあがる)
+		ensureAudio(row);
 		return toView(row);
 	})().finally(() => {
 		generating = null;
@@ -296,6 +304,30 @@ export async function finishPassage(passageId: number) {
 		.update(passages)
 		.set({ status: 'done', doneAt: toSqlUtc(new Date()) })
 		.where(eq(passages.id, passageId));
+	// 完了した英文の音声は消す (容量を増やさないため)
+	await removeAudio(passageId);
+}
+
+// ---------------------------------------------------------------- 音読の音声
+
+/** 音読する文 (AI が選んだ 5 文を本文の順に) */
+function aloudOf(p: Passage) {
+	return aloudSpans(p.body, p.aloudCandidates);
+}
+
+/** 音読の音声がまだ無ければ、裏で作り始める */
+function ensureAudio(p: Passage) {
+	if (p.status === 'done') return;
+	makeAudio(
+		p.id,
+		aloudOf(p).map((s) => s.text)
+	);
+}
+
+/** 音声ファイルが無いと言われたとき用: 作り直しを頼む (サーバーを再起動して途中で止まったときなど) */
+export async function requestAudio(passageId: number) {
+	const [p] = await db.select().from(passages).where(eq(passages.id, passageId));
+	if (p) ensureAudio(p);
 }
 
 // ---------------------------------------------------------------- 内部
@@ -369,6 +401,8 @@ async function toView(p: Passage): Promise<PassageView> {
 			chosen: w.chosen,
 			result: checked ? { answer: w.answer } : null
 		})),
-		score: checked ? qs.filter((q) => q.chosen === q.answer).length : null
+		score: checked ? qs.filter((q) => q.chosen === q.answer).length : null,
+		// 音読する文 (答え合わせのあとに見せる)
+		aloud: checked ? aloudOf(p).map(({ start, end }) => ({ start, end })) : []
 	};
 }
