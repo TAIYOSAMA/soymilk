@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { db } from './db';
-import { settings } from './db/schema';
+import { quotaChanges, settings } from './db/schema';
 import { DEFAULT_SETTINGS } from '#lib/settings.ts';
 import type { Settings } from '#lib/types.ts';
 
@@ -28,6 +28,13 @@ export async function getSettings(): Promise<Settings> {
 
 /** 渡された設定だけ保存する */
 export async function saveSettings(changes: Partial<Settings>) {
+	// ノルマを変えたら、いつ・何本に変えたかを記録する (草のカレンダーで過去の日の色を変えないため)
+	if (
+		changes.dailyQuota !== undefined &&
+		changes.dailyQuota !== (await getNumberSetting('daily_quota'))
+	) {
+		await db.insert(quotaChanges).values({ dailyQuota: changes.dailyQuota });
+	}
 	const rows = [
 		{ key: 'daily_quota', value: changes.dailyQuota },
 		{ key: 'day_start_hour', value: changes.dayStartHour }

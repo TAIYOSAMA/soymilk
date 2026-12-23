@@ -131,6 +131,16 @@ export const settings = sqliteTable('settings', {
 	value: text('value').notNull()
 });
 
+/**
+ * 1日のノルマを変えた記録。草のカレンダーで、過去の日をその日のノルマで塗るために使う
+ * (今の値は settings にある。こちらは「いつ・何本に変えたか」の履歴)
+ */
+export const quotaChanges = sqliteTable('quota_changes', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	changedAt: text('changed_at').notNull().default(now),
+	dailyQuota: integer('daily_quota').notNull()
+});
+
 export type Passage = typeof passages.$inferSelect;
 export type Question = typeof questions.$inferSelect;
 export type WordQuestion = typeof wordQuestions.$inferSelect;

@@ -42,6 +42,14 @@
 		--ng: light-dark(#b45309, #eda469);
 		--ng-bg: rgba(224, 138, 60, 0.12);
 		--ev: light-dark(rgba(61, 111, 182, 0.14), rgba(110, 150, 220, 0.22));
+		/* 草のカレンダー (0 = 読んでいない日、4 = ノルマ達成) とグラフ。
+		   ライトは淡い→濃い、ダークは暗い→明るい (どちらも隣の段階と見分けられることを確かめた) */
+		--heat-0: light-dark(#ebe8e0, #2a2a2e);
+		--heat-1: light-dark(#84b9f3, #1757ac);
+		--heat-2: light-dark(#338ced, #2370cd);
+		--heat-3: light-dark(#1b64be, #519ced);
+		--heat-4: light-dark(#0e3d7e, #9dc8f7);
+		--chart: light-dark(#3d6fb6, #519ced);
 		/* 下のタブの高さ (縦長の画面)。下に固定するものはこの分だけ上げる */
 		--tabs-h: calc(57px + env(safe-area-inset-bottom));
 	}

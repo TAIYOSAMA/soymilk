@@ -4,9 +4,9 @@
 
 	// 縦長の画面では下に横に並べ、横向きの 2 列の画面では左端に縦に並べる (Settings は左下)。
 	// 名前は出さずアイコンだけ (読み上げ用に aria-label は付ける)。
-	// Activity はフェーズ2c-2 で足す。
 	const tabs = [
 		{ href: '/', label: 'Read', icon: 'read' },
+		{ href: '/activity', label: 'Activity', icon: 'activity' },
 		{ href: '/settings', label: 'Settings', icon: 'settings' }
 	] as const;
 </script>

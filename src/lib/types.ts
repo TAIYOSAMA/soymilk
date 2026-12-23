@@ -58,3 +58,32 @@ export type Progress = { done: number; quota: number };
 
 /** アプリの設定 (サーバーの DB に保存。どの端末でも同じ) */
 export type Settings = { dailyQuota: number; dayStartHour: number };
+
+// ---------------------------------------------------------------- アクティビティ (フェーズ2c-2)
+
+/** 草のカレンダーの 1 日 */
+export type ActivityDay = {
+	/** 「1日」の日付 'YYYY-MM-DD' (区切りの時刻で数えたもの) */
+	date: string;
+	/** 読み終えた本数 */
+	count: number;
+	/** 色の濃さ。その日のノルマと比べて決める (4 = ノルマ達成) */
+	level: 0 | 1 | 2 | 3 | 4;
+};
+
+/** 点数とレベルのグラフの 1 本 */
+export type ActivityPassage = { date: string; title: string; score: number; level: number };
+
+export type ActivityView = {
+	currentStreak: number;
+	longestStreak: number;
+	/** 読み終えた本数の合計 */
+	passages: number;
+	/** わからなかった単語の数 (原形でまとめる) */
+	words: number;
+	today: string;
+	/** 53 週。weeks[週][曜日 (日曜始まり)]。今日より後は null */
+	weeks: (ActivityDay | null)[][];
+	/** 直近 30 本 (古い順) */
+	recent: ActivityPassage[];
+};
