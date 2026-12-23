@@ -55,3 +55,6 @@ export type WordQuestionView = {
 
 /** 今日の進み具合 */
 export type Progress = { done: number; quota: number };
+
+/** アプリの設定 (サーバーの DB に保存。どの端末でも同じ) */
+export type Settings = { dailyQuota: number; dayStartHour: number };

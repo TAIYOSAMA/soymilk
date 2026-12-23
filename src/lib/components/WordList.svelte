@@ -36,10 +36,10 @@
 <style>
 	h2 {
 		margin: 8px 0 4px;
-		font-size: 18px;
+		font-size: 1.125rem;
 	}
 	.count {
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--muted);
 		font-weight: 400;
 	}
@@ -59,19 +59,19 @@
 		margin: 0;
 	}
 	.headword {
-		font-size: 19px;
+		font-size: 1.1875rem;
 		font-weight: 700;
 	}
 	.surface {
-		font-size: 15px;
+		font-size: 0.9375rem;
 		font-weight: 400;
 		color: var(--muted);
 	}
 	.meaning {
-		font-size: 16px;
+		font-size: 1rem;
 	}
 	.example {
-		font-size: 14px;
+		font-size: 0.875rem;
 		line-height: 1.6;
 		color: var(--muted);
 	}

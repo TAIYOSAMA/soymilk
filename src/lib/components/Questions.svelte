@@ -115,7 +115,7 @@
 	}
 	h2 {
 		margin: 0;
-		font-size: 18px;
+		font-size: 1.125rem;
 	}
 	fieldset {
 		margin: 0;
@@ -128,7 +128,7 @@
 	legend {
 		padding: 0;
 		margin-bottom: 8px;
-		font-size: 16px;
+		font-size: 1rem;
 		line-height: 1.55;
 		font-weight: 600;
 	}
@@ -150,7 +150,7 @@
 		box-sizing: border-box;
 		border-radius: 10px;
 		border: 1px solid var(--line);
-		font-size: 16px;
+		font-size: 1rem;
 		line-height: 1.45;
 		cursor: pointer;
 	}

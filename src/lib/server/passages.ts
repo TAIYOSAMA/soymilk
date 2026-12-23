@@ -6,7 +6,6 @@ import {
 	highlights,
 	passages,
 	questions,
-	settings,
 	wordQuestions,
 	type Passage
 } from './db/schema';
@@ -15,6 +14,7 @@ import { generatePassage, glossWords, type GeneratedPassage } from './ai';
 type GeneratedWord = GeneratedPassage['words'][number];
 import { aloudSpans, findSentence, findWord, tokenize, wordAt } from '#lib/text.ts';
 import { makeAudio, removeAudio } from './tts';
+import { getNumberSetting } from './settings';
 import { levelAfter } from '#lib/level.ts';
 import { dayRange, toSqlUtc } from '#lib/day.ts';
 import type {
@@ -25,16 +25,7 @@ import type {
 	WordQuestionView
 } from '#lib/types.ts';
 
-// ---------------------------------------------------------------- 設定と進み具合
-
-const DEFAULT_SETTINGS = { daily_quota: 5, day_start_hour: 4 };
-type SettingKey = keyof typeof DEFAULT_SETTINGS;
-
-async function getNumberSetting(key: SettingKey): Promise<number> {
-	const [row] = await db.select().from(settings).where(eq(settings.key, key));
-	const n = row ? Number(row.value) : NaN;
-	return Number.isFinite(n) ? n : DEFAULT_SETTINGS[key];
-}
+// ---------------------------------------------------------------- 進み具合
 
 /** 今日 (4 時区切り) 何本終えたか */
 export async function getProgress(now = new Date()): Promise<Progress> {

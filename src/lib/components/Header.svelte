@@ -5,6 +5,7 @@
 </script>
 
 <header>
+	<span class="logo">soymilk</span>
 	<div class="progress" aria-label="{progress.done} of {progress.quota}">
 		<div class="bars" aria-hidden="true">
 			{#each { length: progress.quota }, i (i)}
@@ -24,9 +25,16 @@
 		height: 56px;
 		display: flex;
 		align-items: center;
+		justify-content: space-between;
+		gap: 16px;
 		padding: 0 20px;
 		border-bottom: 1px solid var(--line);
 		background: var(--bg);
+	}
+	.logo {
+		font-size: 1.125rem;
+		font-weight: 700;
+		letter-spacing: -0.01em;
 	}
 	.progress {
 		display: flex;
@@ -47,7 +55,7 @@
 		background: var(--accent);
 	}
 	.count {
-		font-size: 13px;
+		font-size: 0.8125rem;
 		font-weight: 600;
 	}
 </style>

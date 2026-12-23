@@ -57,13 +57,19 @@
 			el.style.translate = '';
 			el.style.top = '';
 			el.style.bottom = '';
-			// 見えている範囲 = 本文の枠 (2列のときはスクロールする枠) と画面の重なり
+			// 見えている範囲 = 本文の枠 (2列のときはスクロールする枠) と画面の重なり。
+			// 縦長の画面では、下に固定したタブの上まで
 			const pane = el.closest('.pane')?.getBoundingClientRect();
 			const view = document.documentElement;
+			const tabs = document.querySelector<HTMLElement>('[data-tabs]');
+			const tabsTop =
+				tabs && getComputedStyle(tabs).position === 'fixed'
+					? tabs.getBoundingClientRect().top
+					: Infinity;
 			const frame = {
 				left: Math.max(pane?.left ?? 0, 0),
 				right: Math.min(pane?.right ?? Infinity, view.clientWidth),
-				bottom: Math.min(pane?.bottom ?? Infinity, window.innerHeight)
+				bottom: Math.min(pane?.bottom ?? Infinity, window.innerHeight, tabsTop)
 			};
 			const margin = 8;
 			if (el.getBoundingClientRect().bottom > frame.bottom - margin) {
@@ -116,12 +122,12 @@
 	}
 	.topic {
 		margin: 0 0 6px;
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--muted);
 	}
 	h1 {
 		margin: 0 0 20px;
-		font-size: 26px;
+		font-size: 1.625rem;
 		line-height: 1.3;
 	}
 	.paragraph {
@@ -160,7 +166,7 @@
 		border-radius: 6px;
 		background: var(--ev);
 		color: var(--ok);
-		font-size: 13px;
+		font-size: 0.8125rem;
 		font-weight: 600;
 		vertical-align: 3px;
 		white-space: nowrap;
@@ -176,14 +182,14 @@
 		border-radius: 10px;
 		background: var(--pop);
 		box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
-		font-size: 15px;
+		font-size: 0.9375rem;
 		line-height: 1.5;
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
 	}
 	.pop strong {
-		font-size: 16px;
+		font-size: 1rem;
 	}
 	/* 右上の ×: わからなかった単語から外す */
 	.remove {

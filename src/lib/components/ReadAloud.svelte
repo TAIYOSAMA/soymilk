@@ -128,7 +128,7 @@
 	}
 	h2 {
 		margin: 0 0 4px;
-		font-size: 18px;
+		font-size: 1.125rem;
 	}
 	.line {
 		display: flex;
@@ -161,7 +161,7 @@
 		margin: 0;
 		flex: 1;
 		min-width: 0;
-		font-size: 18px;
+		font-size: 1.125rem;
 		line-height: 1.7;
 	}
 	.marked {

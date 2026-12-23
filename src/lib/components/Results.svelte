@@ -105,10 +105,10 @@
 	}
 	h2 {
 		margin: 0 0 4px;
-		font-size: 18px;
+		font-size: 1.125rem;
 	}
 	.count {
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--muted);
 		font-weight: 400;
 	}
@@ -134,11 +134,11 @@
 	}
 	.score {
 		margin: 0 0 10px;
-		font-size: 17px;
+		font-size: 1.0625rem;
 		color: var(--muted);
 	}
 	.big {
-		font-size: 40px;
+		font-size: 2.5rem;
 		font-weight: 700;
 		color: var(--fg);
 	}
@@ -164,7 +164,7 @@
 	}
 	.label {
 		flex: none;
-		font-size: 13px;
+		font-size: 0.8125rem;
 		font-weight: 600;
 	}
 	.ok .label {
@@ -176,7 +176,7 @@
 	.short {
 		flex: 1;
 		min-width: 0;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -199,7 +199,7 @@
 	}
 	.question {
 		margin: 0;
-		font-size: 16px;
+		font-size: 1rem;
 		line-height: 1.5;
 		font-weight: 600;
 	}
@@ -221,7 +221,7 @@
 		padding: 9px 12px;
 		border-radius: 9px;
 		border: 1px solid transparent;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		color: var(--muted);
 	}
 	.choices li > span:first-child {
@@ -239,7 +239,7 @@
 	}
 	.tag {
 		flex: none;
-		font-size: 12px;
+		font-size: 0.75rem;
 		font-weight: 600;
 	}
 	.answer .tag {
@@ -250,13 +250,13 @@
 	}
 	.explanation {
 		margin: 0;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		line-height: 1.7;
 	}
 	.link {
 		all: unset;
 		align-self: flex-start;
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--ok);
 		text-decoration: underline;
 		cursor: pointer;

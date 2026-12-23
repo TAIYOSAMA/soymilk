@@ -8,6 +8,19 @@
 		<meta name="apple-mobile-web-app-capable" content="yes" />
 		<meta name="apple-mobile-web-app-title" content="soymilk" />
 		<link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest" />
+		<script>
+			// 端末ごとの表示設定 (文字サイズ・テーマ) を、画面を描く前に当てる。src/lib/display.ts と同じ形
+			try {
+				const d = JSON.parse(localStorage.getItem('soymilk:display') || '{}');
+				const sizes = [0.875, 0.9375, 1, 1.125, 1.25];
+				if (d.size in sizes && d.size !== 2) {
+					document.documentElement.style.fontSize = sizes[d.size] * 100 + '%';
+				}
+				if (d.theme === 'light' || d.theme === 'dark') {
+					document.documentElement.dataset.theme = d.theme;
+				}
+			} catch {}
+		</script>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">

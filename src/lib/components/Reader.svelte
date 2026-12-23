@@ -145,7 +145,7 @@
 		gap: 28px;
 		max-width: 42rem;
 		margin: 0 auto;
-		padding-bottom: calc(32px + env(safe-area-inset-bottom));
+		padding-bottom: 32px;
 	}
 	/* 横向きで幅が広いとき (iPad の横向き・PC): 左に本文、右に問題の2列。左右は別々にスクロール */
 	@media (orientation: landscape) and (min-width: 900px) {
@@ -173,7 +173,7 @@
 	.toast {
 		position: fixed;
 		left: 50%;
-		bottom: calc(24px + env(safe-area-inset-bottom));
+		bottom: calc(24px + var(--tabs-h));
 		translate: -50% 0;
 		z-index: 10;
 		margin: 0;
@@ -181,6 +181,6 @@
 		border-radius: 10px;
 		background: var(--fg);
 		color: var(--bg);
-		font-size: 15px;
+		font-size: 0.9375rem;
 	}
 </style>
