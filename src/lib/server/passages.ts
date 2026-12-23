@@ -27,14 +27,23 @@ import type {
 
 // ---------------------------------------------------------------- 進み具合
 
-/** 今日 (4 時区切り) 何本終えたか */
+/**
+ * 今日 (4 時区切り) 何本終えたか。数えるのは Next まで押した英文で、
+ * どの日の分かは答え合わせした日時で決める (夜中に答え合わせして朝に Next を押しても前の日の分)
+ */
 export async function getProgress(now = new Date()): Promise<Progress> {
 	const quota = await getNumberSetting('daily_quota');
 	const { start, end } = dayRange(now, await getNumberSetting('day_start_hour'));
 	const [{ n }] = await db
 		.select({ n: count() })
 		.from(passages)
-		.where(and(gte(passages.doneAt, toSqlUtc(start)), lt(passages.doneAt, toSqlUtc(end))));
+		.where(
+			and(
+				eq(passages.status, 'done'),
+				gte(passages.checkedAt, toSqlUtc(start)),
+				lt(passages.checkedAt, toSqlUtc(end))
+			)
+		);
 	return { done: n, quota };
 }
 

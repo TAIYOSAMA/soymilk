@@ -1,4 +1,4 @@
-import { asc, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from './db';
 import { highlights, passages, questions, quotaChanges } from './db/schema';
 import { getSettings } from './settings';
@@ -13,14 +13,14 @@ export async function getActivity(now = new Date()): Promise<ActivityView> {
 	const { dailyQuota, dayStartHour } = await getSettings();
 	const today = dayKey(now, dayStartHour);
 
-	// 日ごとの読み終えた本数 (Next を押した日で数える)
+	// 日ごとの読み終えた本数。Next まで押した英文を、答え合わせした日で数える (上のバーと同じ)
 	const done = await db
-		.select({ doneAt: passages.doneAt })
+		.select({ checkedAt: passages.checkedAt })
 		.from(passages)
-		.where(isNotNull(passages.doneAt));
+		.where(eq(passages.status, 'done'));
 	const counts = new Map<string, number>();
-	for (const { doneAt } of done) {
-		const day = dayKey(fromSqlUtc(doneAt!), dayStartHour);
+	for (const { checkedAt } of done) {
+		const day = dayKey(fromSqlUtc(checkedAt!), dayStartHour);
 		counts.set(day, (counts.get(day) ?? 0) + 1);
 	}
 
