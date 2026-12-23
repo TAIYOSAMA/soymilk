@@ -1,7 +1,9 @@
 <script lang="ts">
+	import ChartTip from './ChartTip.svelte';
+	import { Tip } from '#lib/tip.svelte.ts';
 	import type { ActivityDay } from '#lib/types.ts';
 
-	// 草のカレンダー (GitHub と同じ形)。マスを押すと、下にその日の本数が出る
+	// 草のカレンダー (GitHub と同じ形)。マスにマウスを乗せる (タッチなら押す) と、その日の本数が出る
 	let { weeks }: { weeks: (ActivityDay | null)[][] } = $props();
 
 	const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
@@ -15,7 +17,7 @@
 		})
 	);
 
-	let selected = $state<ActivityDay | null>(null);
+	const tip = new Tip();
 
 	const passages = (n: number) =>
 		`${n.toLocaleString('en-US')} ${n === 1 ? 'passage' : 'passages'}`;
@@ -33,7 +35,7 @@
 	}
 </script>
 
-<section class="card">
+<section class="card" {@attach tip.frame}>
 	<h2>{passages(yearCount)} in the last year</h2>
 	<div class="cal">
 		<div class="days" aria-hidden="true">
@@ -53,10 +55,12 @@
 							{#if day}
 								<button
 									type="button"
-									class={['cell', `l${day.level}`, selected?.date === day.date && 'sel']}
+									class={['cell', `l${day.level}`, tip.pinned && tip.key === day.date && 'sel']}
 									aria-label="{formatDay(day.date, false)}: {passages(day.count)}"
-									aria-pressed={selected?.date === day.date}
-									onclick={() => (selected = selected?.date === day.date ? null : day)}
+									{@attach tip.item(day.date, () => ({
+										main: day.count ? passages(day.count) : 'No passages',
+										sub: `on ${formatDay(day.date)}`
+									}))}
 								></button>
 							{:else}
 								<span class="cell none"></span>
@@ -67,22 +71,19 @@
 			</div>
 		</div>
 	</div>
-	<div class="foot">
-		<p class="picked" aria-live="polite">
-			{#if selected}<b>{formatDay(selected.date)}</b> · {passages(selected.count)}{/if}
-		</p>
-		<div class="legend" aria-hidden="true">
-			Less
-			{#each [0, 1, 2, 3, 4] as level (level)}
-				<span class="cell l{level}"></span>
-			{/each}
-			More
-		</div>
+	<div class="legend" aria-hidden="true">
+		Less
+		{#each [0, 1, 2, 3, 4] as level (level)}
+			<span class="cell l{level}"></span>
+		{/each}
+		More
 	</div>
+	<ChartTip {tip} />
 </section>
 
 <style>
 	.card {
+		position: relative;
 		padding: 16px 18px;
 		border: 1px solid var(--line);
 		border-radius: 14px;
@@ -171,23 +172,11 @@
 		outline: 2px solid var(--fg);
 		outline-offset: 1px;
 	}
-	.foot {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 8px 12px;
-	}
-	.picked {
-		margin: 0;
-		min-height: 1.4em;
-		font-size: 0.875rem;
-	}
 	.legend {
 		display: flex;
 		align-items: center;
+		justify-content: flex-end;
 		gap: 4px;
-		margin-left: auto;
 		font-size: 0.8125rem;
 		color: var(--muted);
 	}

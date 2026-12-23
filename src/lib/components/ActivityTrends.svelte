@@ -1,8 +1,11 @@
 <script lang="ts">
+	import ChartTip from './ChartTip.svelte';
+	import { Tip } from '#lib/tip.svelte.ts';
 	import type { ActivityPassage } from '#lib/types.ts';
 
 	// 直近 30 本の読解の点数 (棒) とレベル (階段の線)。横軸をそろえて上下に並べる。
-	// 30 本に満たないときは右 (新しい側) に寄せる。棒を押すと、下にその 1 本の点数とレベルが出る
+	// 30 本に満たないときは右 (新しい側) に寄せる。
+	// 棒や線にマウスを乗せる (タッチなら押す) と吹き出しが出て、上下のグラフの同じ 1 本に印が付く
 	let { recent }: { recent: ActivityPassage[] } = $props();
 
 	const SLOTS = 30;
@@ -23,8 +26,8 @@
 	);
 	const last = $derived(recent.at(-1));
 
-	let selected = $state<number | null>(null);
-	const picked = $derived(selected === null ? null : recent[selected]);
+	const tip = new Tip();
+	const active = $derived(typeof tip.key === 'number' ? tip.key : null);
 
 	const formatDay = (date: string) =>
 		new Date(date + 'T00:00:00Z').toLocaleDateString('en-US', {
@@ -32,9 +35,12 @@
 			month: 'short',
 			day: 'numeric'
 		});
+	const label = (p: ActivityPassage) =>
+		`${formatDay(p.date)}, ${p.title}: ${p.score} of 5, level ${p.level}`;
+	const mark = (el: HTMLElement) => el.querySelector<HTMLElement>('.mark');
 </script>
 
-<section class="card">
+<section class="card" {@attach tip.frame}>
 	<div class="head">
 		<h2>Score</h2>
 		<span class="cap">Last {SLOTS} passages</span>
@@ -47,13 +53,16 @@
 			{#each recent as p, i (i)}
 				<button
 					type="button"
-					class={['slot', selected !== null && selected !== i && 'dim']}
+					class={['slot', active !== null && active !== i && 'dim']}
 					style:grid-column={offset + i + 1}
-					aria-label="{formatDay(p.date)}, {p.title}: {p.score} of 5, level {p.level}"
-					aria-pressed={selected === i}
-					onclick={() => (selected = selected === i ? null : i)}
+					aria-label={label(p)}
+					{@attach tip.item(
+						i,
+						() => ({ main: `${p.score}/5`, sub: `on ${formatDay(p.date)}`, note: p.title }),
+						mark
+					)}
 				>
-					<span class="bar" style:height="max(2px, {(p.score / 5) * 100}%)"></span>
+					<span class="bar mark" style:height="max(2px, {(p.score / 5) * 100}%)"></span>
 				</button>
 			{/each}
 		</div>
@@ -73,19 +82,34 @@
 			<svg viewBox="0 0 {SLOTS} 100" preserveAspectRatio="none" aria-hidden="true">
 				<path d={path} />
 			</svg>
-			{#if last}
+			{#if last && active === null}
 				<span class="end" style:top="calc({y(last.level)}% - 22px)">Lv {last.level}</span>
 			{/if}
+			<div class="hits">
+				{#each recent as p, i (i)}
+					<button
+						type="button"
+						class="hit"
+						style:grid-column={offset + i + 1}
+						aria-label={label(p)}
+						{@attach tip.item(
+							i,
+							() => ({ main: `Lv ${p.level}`, sub: `on ${formatDay(p.date)}`, note: p.title }),
+							mark
+						)}
+					>
+						<span class={['dot', 'mark', active === i && 'on']} style:top="{y(p.level)}%"></span>
+					</button>
+				{/each}
+			</div>
 		</div>
 	</div>
-
-	<p class="picked" aria-live="polite">
-		{#if picked}<b>{formatDay(picked.date)}</b> · {picked.score}/5 · Lv {picked.level}{/if}
-	</p>
+	<ChartTip {tip} />
 </section>
 
 <style>
 	.card {
+		position: relative;
 		padding: 16px 18px;
 		border: 1px solid var(--line);
 		border-radius: 14px;
@@ -183,10 +207,32 @@
 		font-size: 0.8125rem;
 		font-weight: 600;
 	}
-	.picked {
-		margin: 0;
-		min-height: 1.4em;
-		padding-left: 30px;
-		font-size: 0.875rem;
+	.hits {
+		position: absolute;
+		inset: 0;
+		display: grid;
+		grid-template-columns: repeat(30, minmax(0, 1fr));
+	}
+	.hit {
+		position: relative;
+		grid-row: 1;
+		padding: 0;
+		border: none;
+		background: transparent;
+		cursor: pointer;
+	}
+	.dot {
+		position: absolute;
+		left: 50%;
+		width: 8px;
+		height: 8px;
+		translate: -50% -50%;
+		border: 2px solid var(--card);
+		border-radius: 50%;
+		background: var(--chart);
+		opacity: 0;
+	}
+	.dot.on {
+		opacity: 1;
 	}
 </style>
