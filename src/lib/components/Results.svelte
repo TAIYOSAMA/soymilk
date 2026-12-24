@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { SvelteSet } from 'svelte/reactivity';
+	import { TRAPS } from '#lib/traps.ts';
 	import type { QuestionView, WordQuestionView } from '#lib/types.ts';
 	import Icon from './Icon.svelte';
 
@@ -71,14 +72,23 @@
 
 		<div class="body">
 			<p class="question"><span class="n">{q.number}.</span> {q.question}</p>
-			<ul class="choices">
+			<ul class={['choices', r.notes && 'noted']}>
 				{#each q.choices as c, ci (ci)}
 					<li class={[ci === r.answer && 'answer', ci === q.chosen && ci !== r.answer && 'mine']}>
-						<span>{c}</span>
-						{#if ci === q.chosen && ci !== r.answer}
-							<span class="tag">Your answer</span>
-						{:else if ci === r.answer}
-							<span class="tag">Answer</span>
+						<div class="row">
+							<span>{c}</span>
+							{#if ci === q.chosen && ci !== r.answer}
+								<span class="tag">Your answer</span>
+							{:else if ci === r.answer}
+								<span class="tag">Answer</span>
+							{/if}
+						</div>
+						{#if r.notes?.[ci]}
+							<p class="why" lang="ja">
+								{r.notes[ci].why}{#if r.notes[ci].trap}<span class="trap">
+										{TRAPS[r.notes[ci].trap]}
+									</span>{/if}
+							</p>
 						{/if}
 					</li>
 				{/each}
@@ -215,17 +225,38 @@
 		gap: 6px;
 	}
 	.choices li {
-		display: flex;
-		align-items: center;
-		gap: 10px;
 		padding: 9px 12px;
 		border-radius: 9px;
 		border: 1px solid transparent;
 		font-size: 0.9375rem;
 		color: var(--muted);
 	}
-	.choices li > span:first-child {
+	/* 選択肢ごとの説明があるときは、どの選択肢も読むので薄くしない */
+	.noted li {
+		color: var(--fg);
+	}
+	.row {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+	.row > span:first-child {
 		flex: 1;
+	}
+	.why {
+		margin: 4px 0 0;
+		font-size: 0.8125rem;
+		line-height: 1.6;
+		color: var(--muted);
+	}
+	.trap {
+		display: inline-block;
+		margin-left: 6px;
+		padding: 0 6px;
+		border: 1px solid var(--line);
+		border-radius: 5px;
+		font-size: 0.75rem;
+		white-space: nowrap;
 	}
 	.choices .answer {
 		border-color: var(--ok);

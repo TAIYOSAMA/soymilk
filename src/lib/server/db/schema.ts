@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import type { ChoiceNote } from '#lib/traps.ts';
 
 /**
  * 日時は SQLite の datetime('now') と同じ 'YYYY-MM-DD HH:MM:SS' (UTC) の文字列で持つ。
@@ -42,7 +43,15 @@ export const questions = sqliteTable(
 		/** 1〜5 */
 		number: integer('number').notNull(),
 		type: text('type', {
-			enum: ['factual', 'negative', 'inference', 'vocabulary', 'rhetorical']
+			enum: [
+				'main_idea',
+				'factual',
+				'negative',
+				'inference',
+				'vocabulary',
+				'rhetorical',
+				'organization'
+			]
 		}).notNull(),
 		question: text('question').notNull(),
 		/** 選択肢 4 つ (JSON)。いつもまとめて読み書きするので別テーブルにしない */
@@ -50,6 +59,11 @@ export const questions = sqliteTable(
 		/** 正解の番号 (0〜3) */
 		answer: integer('answer').notNull(),
 		explanationJa: text('explanation_ja').notNull(),
+		/**
+		 * 選択肢ごとの説明と罠 (JSON、choices と同じ順)。答え合わせで選択肢の下に出す。
+		 * 2026-12-23 より前に作った問題にはないので null
+		 */
+		choiceNotes: text('choice_notes', { mode: 'json' }).$type<ChoiceNote[]>(),
 		/** 本文の根拠の文 (本文からそのまま抜き出したもの) */
 		evidence: text('evidence').notNull(),
 		/** 選んだ番号 (0〜3)。未回答なら null */

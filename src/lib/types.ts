@@ -1,4 +1,5 @@
 import type { Token } from '#lib/text.ts';
+import type { ChoiceNote } from '#lib/traps.ts';
 
 /** ブラウザに渡す、今読んでいる英文 */
 export type PassageView = {
@@ -35,6 +36,8 @@ export type QuestionView = {
 	result: {
 		answer: number;
 		explanationJa: string;
+		/** 選択肢ごとの説明と罠 (choices と同じ順)。前に作った問題にはないので null */
+		notes: ChoiceNote[] | null;
 		/** 根拠の文が本文のどのトークンからどのトークンまでか。見つからなければ null */
 		evidence: { start: number; end: number } | null;
 	} | null;

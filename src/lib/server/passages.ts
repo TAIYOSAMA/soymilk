@@ -142,6 +142,7 @@ export function generateNext(): Promise<PassageView> {
 						choices: q.choices,
 						answer: q.answer,
 						explanationJa: q.explanationJa,
+						choiceNotes: q.notes,
 						evidence: q.evidence
 					}))
 				)
@@ -378,6 +379,7 @@ async function toView(p: Passage): Promise<PassageView> {
 				? {
 						answer: q.answer,
 						explanationJa: q.explanationJa,
+						notes: q.choiceNotes,
 						evidence: span ? { start: span.start, end: span.end } : null
 					}
 				: null

@@ -3,9 +3,10 @@ import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
 import { ANTHROPIC_API_KEY } from '$app/env/private';
 import { LEVELS } from '#lib/level.ts';
+import { TRAP_KEYS, type ChoiceNote, type Trap } from '#lib/traps.ts';
 
 /**
- * 使うモデル。質が物足りなければ 'claude-sonnet-5-5' や 'claude-opus-5-5' に変える。
+ * 使うモデル。2026-12-23 に罠つきの問題を Sonnet 5.5 と見比べて、Haiku に決めた (仕様書 5章 フェーズ2d)。
  * (Opus / Sonnet 5.5 にするなら、断られたときに別モデルへ回す `fallbacks` も足すとよい)
  */
 const MODEL = 'claude-haiku-5-5';
@@ -13,35 +14,52 @@ const MODEL = 'claude-haiku-5-5';
 // apiKey が undefined なら、SDK が環境変数 ANTHROPIC_API_KEY や `ant auth login` の情報を探す
 const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY });
 
-/** Structured Outputs で呼び出し、Zod スキーマどおりの JSON を受け取る共通処理 */
+/**
+ * Structured Outputs で呼び出し、Zod スキーマどおりの JSON を受け取る共通処理。
+ * 英文の生成は考える量が多く出力が数万トークンになることがあるので、上限を大きくとり、
+ * そのぶん SDK の決まりで少しずつ受け取る (ストリーミング)。
+ */
 async function ask<T extends z.ZodType>(opts: {
 	schema: T;
 	system: string;
 	prompt: string;
 	effort: 'low' | 'medium' | 'high';
+	maxTokens?: number;
 }): Promise<z.infer<T>> {
-	const res = await client.messages.parse({
-		model: MODEL,
-		max_tokens: 16000,
-		output_config: { effort: opts.effort, format: zodOutputFormat(opts.schema) },
-		system: opts.system,
-		messages: [{ role: 'user', content: opts.prompt }]
-	});
+	const res = await client.messages
+		.stream({
+			model: MODEL,
+			max_tokens: opts.maxTokens ?? 16000,
+			output_config: { effort: opts.effort, format: zodOutputFormat(opts.schema) },
+			system: opts.system,
+			messages: [{ role: 'user', content: opts.prompt }]
+		})
+		.finalMessage();
 	if (res.stop_reason === 'refusal') {
 		throw new Error(`Claude が回答を断りました: ${res.stop_details?.explanation ?? ''}`);
 	}
 	if (res.stop_reason === 'max_tokens') {
 		throw new Error('出力が長すぎて途中で切れました');
 	}
-	if (res.parsed_output == null) {
+	const text = res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
+	try {
+		return opts.schema.parse(JSON.parse(text));
+	} catch {
 		throw new Error('Claude の出力を JSON として読めませんでした');
 	}
-	return res.parsed_output;
 }
 
 // ---------------------------------------------------------------- 英文と問題の生成
 
-const QUESTION_TYPES = ['factual', 'negative', 'inference', 'vocabulary', 'rhetorical'] as const;
+export const QUESTION_TYPES = [
+	'main_idea',
+	'factual',
+	'negative',
+	'inference',
+	'vocabulary',
+	'rhetorical',
+	'organization'
+] as const;
 
 const PassageSchema = z.object({
 	title: z.string(),
@@ -52,7 +70,17 @@ const PassageSchema = z.object({
 			z.object({
 				type: z.enum(QUESTION_TYPES),
 				question: z.string(),
-				choices: z.array(z.string()).describe('選択肢ちょうど4つ'),
+				choices: z
+					.array(
+						z.object({
+							text: z.string(),
+							trap: z.enum([...TRAP_KEYS, 'plain', 'correct']),
+							why_ja: z
+								.string()
+								.describe('本文と比べてどこが違うか (正解なら本文のどこの言い換えか)')
+						})
+					)
+					.describe('選択肢ちょうど4つ'),
 				answer: z.number().int().describe('正解の選択肢の番号 (0〜3)'),
 				explanation_ja: z.string().describe('なぜそれが正解か、日本語で2〜3文'),
 				evidence: z
@@ -90,6 +118,7 @@ export type GeneratedPassage = {
 		answer: number;
 		explanationJa: string;
 		evidence: string;
+		notes: ChoiceNote[];
 	}[];
 	words: {
 		word: string;
@@ -100,6 +129,15 @@ export type GeneratedPassage = {
 	}[];
 	aloud: string[];
 };
+
+/** レベルに合わせて、どの罠を中心に使うか */
+function trapLevel(level: number): string {
+	if (level <= 3)
+		return 'At this level, use mostly the clearest traps (contradiction, not_mentioned, word_match, off_target, purpose, wrong_sense) and only a few of the others.';
+	if (level <= 7)
+		return 'At this level, prefer the clearer traps (contradiction, not_mentioned, word_match, overstatement, scope, cause, off_target, purpose); use the subtler ones (splice, overinference, swap) now and then.';
+	return 'At this level, make most traps subtle (scope, cause, splice, overinference, swap, comparison) and keep the clear ones (contradiction, not_mentioned) for a few choices.';
+}
 
 export async function generatePassage(
 	level: number,
@@ -113,6 +151,7 @@ export async function generatePassage(
 	const out = await ask({
 		schema: PassageSchema,
 		effort: 'medium',
+		maxTokens: 48000,
 		system:
 			'You write short reading passages and TOEFL iBT-style reading questions for a Japanese university student preparing for the TOEFL iBT. ' +
 			'The student reads the passage without a dictionary, answers the reading questions and a short vocabulary quiz, and then checks the answers.',
@@ -121,15 +160,60 @@ export async function generatePassage(
 ## Passage
 - Level: CEFR ${cefr}. Mostly vocabulary of this level, plus roughly 8-12 words a step above it that are typical of TOEFL academic reading. Technical terms of the field are fine.
 - Length: ${words} words in 3-4 paragraphs.
-- Topic: an academic subject in the style of TOEFL reading (natural science, history, social science, arts, technology, etc.). Computing topics are welcome but should not dominate.
-- Style: clear expository prose, like a short textbook or magazine article. No glossary, no headings inside the text.${avoid}
+- Topic: an academic subject in the style of TOEFL reading (history, arts and music, business and economics, life sciences, physical sciences, social sciences, technology, etc.). Computing topics are welcome but should not dominate.
+- Style: clear expository prose, like a short textbook or magazine article. No glossary, no headings inside the text.
+- Like real TOEFL passages, give the text the features that careful reading questions are built on: qualified claims (some, may, often, in part), at least one cause-and-effect relation, and a comparison, a contrast or two competing views. Spread related details over different paragraphs.${avoid}
 
 ## Questions
-- Exactly 5 multiple-choice questions in the style of the TOEFL iBT "Read an Academic Passage" task, each with exactly 4 choices and exactly one correct answer.
-- Mix the types: at least one factual, one inference and one vocabulary question; the other two from negative factual ("Which is NOT mentioned...") and rhetorical purpose ("Why does the author mention...").
-- Make the wrong choices plausible to someone who read carelessly, but clearly wrong for someone who understood the passage.
-- Match the difficulty of the questions to the level above.
-- Questions and choices in English. explanation_ja: 2-3 sentences in Japanese explaining why the answer is correct (and, if useful, why a tempting wrong choice is wrong).
+- Exactly 5 multiple-choice questions in the style of the TOEFL iBT "Read an Academic Passage" task (new format since 2026: about 200 words, 5 questions), each with exactly 4 choices and exactly one correct answer that a careful reader can defend from the passage alone.
+- The 5 questions, in this order:
+  1. main_idea: "What is the main idea of the passage?" or similar.
+  2. factual: a detail stated in the passage.
+  3. negative: "All of the following are mentioned in the passage EXCEPT" or "Which of the following is NOT mentioned...".
+  4. inference: "What can be inferred about ...?"
+  5. one of: vocabulary ("The word X in the passage is closest in meaning to"), rhetorical ("Why does the author mention X?") or organization ("What is the relationship between paragraphs 2 and 3?"). Choose the one that suits this passage best.
+- Pointing to a paragraph ("According to paragraph 2, ...") is fine now and then, but not needed.
+- The correct answer usually paraphrases the passage instead of copying its words.
+
+### Wrong choices: TOEFL traps
+Build each wrong choice on one trap and set its \`trap\`:
+- overstatement: makes the claim stronger or more certain than the passage (some → all, may → does, often → always).
+- scope: widens or narrows what the claim applies to, or drops a condition (one species → all plants; only in winter → all year). For main_idea questions: a choice that is too narrow or too broad.
+- cause: reverses cause and effect, or turns things that merely occur together into a cause.
+- comparison: adds a comparison the passage does not make, or compares the wrong things.
+- sequence: changes the order of events or the time.
+- swap: changes who or what does something, or whose view it is (the roots instead of the stems; the author's view instead of a researcher's).
+- contradiction: says the opposite of the passage.
+- not_mentioned: plausible, perhaps true in the real world, but not stated in the passage.
+- splice: joins details from different parts of the passage into a claim the passage does not make.
+- off_target: true according to the passage but does not answer this question (a fact instead of a reason, a detail instead of the main idea, or a detail from another paragraph).
+- word_match: reuses the passage's words but means something different.
+- overinference: goes further than the passage allows.
+- wrong_sense (vocabulary questions): another common meaning of the word that does not fit this context.
+- purpose (rhetorical questions): describes what the mentioned thing is instead of why the author mentions it.
+- paraphrase (negative questions only): the 3 wrong choices of a negative question ARE in the passage; reword them so they do not look like the passage, and set their trap to "paraphrase".
+- plain: simply wrong, with no particular trap. At most 2 in the whole set.
+For the correct choice, set \`trap\` to "correct" — in negative questions too (the one choice that is NOT mentioned is the correct choice).
+${trapLevel(level)}
+
+### The choices alone must not give the answer away
+A test-wise student who has NOT read the passage must not be able to pick the answer from the choices or from general knowledge. This is the most important rule.
+- Every wrong choice is as specific, sensible and well-formed as the correct one: something a reader could believe if they had not read the passage, or had misread it. Never write silly or obviously wrong choices. Wrong choices can be true in the real world; what matters is whether this passage supports them.
+- Wrong choices carry details too, taken from or modeled on the passage, so the correct answer is not the only specific one.
+- The correct answer is not the longest or the most carefully hedged choice. Keep the 4 choices similar in length (within a few words), structure and tone.
+- In at least one question, the correct answer contains a strong word (all, only, never, always, entirely) that the passage supports, and at least one wrong choice in the set is hedged (some, may, partly).
+- In some questions the correct answer reuses a key word of the passage, and some wrong choices paraphrase.
+- By question type:
+  - vocabulary: all 4 choices are words that fit the sentence grammatically and would make sense in it; only one keeps the meaning.
+  - rhetorical: all 4 choices are purposes in the same form ("To show that...", "To illustrate..."), each about something in the passage.
+  - organization: all 4 choices describe a relationship in the same form ("Paragraph 3 explains...").
+  - negative: the one choice that is not mentioned fits the topic as well as the other three.
+- Use no trap more than twice in the whole set, and vary the traps from question to question.
+- Before you answer, check each question with the passage covered: if the answer can be guessed from the choices alone, rewrite the choices.
+
+### Explanations (Japanese)
+- explanation_ja: 2-3 sentences on why the correct answer is right, pointing to what the passage says.
+- why_ja for each choice: one short sentence. For a wrong choice, compare it with the passage: say what the passage says and where the choice differs (e.g. 「本文は一部の種の話で、すべての植物の話ではない。」). Do not name the trap in why_ja. For the correct choice, say which part of the passage it paraphrases.
 - evidence: the one sentence of the passage that the answer is based on, copied exactly, character for character.
 
 ## Vocabulary quiz
@@ -145,7 +229,14 @@ export async function generatePassage(
 	if (out.questions.length < 5)
 		throw new Error(`問題が ${out.questions.length} 問しかありませんでした`);
 	const questions = out.questions.slice(0, 5).map((q) => {
-		if (q.choices.length !== 4 || q.answer < 0 || q.answer > 3) {
+		if (q.choices.length !== 4) {
+			throw new Error(`問題の形がおかしいです: ${q.question}`);
+		}
+		// 正解は、"correct" の印がちょうど 1 つならそちらを信じる。
+		// AI は番号を書き間違えることがあるが、選択肢ごとの印と説明は合っていることが多いため (仕様書 5章 フェーズ2d)
+		const marked = q.choices.flatMap((c, i) => (c.trap === 'correct' ? [i] : []));
+		const answer = marked.length === 1 ? marked[0] : q.answer;
+		if (answer < 0 || answer > 3) {
 			throw new Error(`問題の形がおかしいです: ${q.question}`);
 		}
 		// AI は正解を同じ位置に置きがちなので、選択肢の順番をこちらで混ぜる
@@ -153,10 +244,15 @@ export async function generatePassage(
 		return {
 			type: q.type,
 			question: q.question,
-			choices: order.map((i) => q.choices[i]),
-			answer: order.indexOf(q.answer),
+			choices: order.map((i) => q.choices[i].text),
+			answer: order.indexOf(answer),
 			explanationJa: q.explanation_ja,
-			evidence: q.evidence
+			evidence: q.evidence,
+			notes: order.map((i): ChoiceNote => {
+				const { trap, why_ja } = q.choices[i];
+				const used = i !== answer && trap !== 'plain' && trap !== 'correct';
+				return { why: why_ja, trap: used ? (trap as Trap) : null };
+			})
 		};
 	});
 
