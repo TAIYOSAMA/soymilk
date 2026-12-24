@@ -325,6 +325,12 @@ function ensureAudio(p: Passage) {
 	);
 }
 
+/** その英文の index 番目に音読する文。英文や番号が無ければ null */
+export async function aloudText(passageId: number, index: number): Promise<string | null> {
+	const [p] = await db.select().from(passages).where(eq(passages.id, passageId));
+	return p ? (aloudOf(p)[index]?.text ?? null) : null;
+}
+
 /** 音声ファイルが無いと言われたとき用: 作り直しを頼む (サーバーを再起動して途中で止まったときなど) */
 export async function requestAudio(passageId: number) {
 	const [p] = await db.select().from(passages).where(eq(passages.id, passageId));

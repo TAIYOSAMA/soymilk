@@ -1,11 +1,14 @@
 /**
  * 音読のお手本の音声を Kokoro で作り、ファイルに保存する (フェーズ2b)。
  *
- * - 英文ごとに AUDIO_DIR/<英文の id>/<0〜4>.wav に置く。番号は aloudSpans() の順番。
+ * - 英文ごとに AUDIO_DIR/<英文の id>/<0〜4>-<文の印>.wav に置く。番号は aloudSpans() の順番。
+ *   文の印は読む文から作る短いハッシュ。英文の id だけで名前を付けていたら、テスト用のデータベースで
+ *   作った同じ id の音声が本番の英文で流れてしまったため (2026-12-23)。中身の違う文は別のファイルになる。
  * - Kokoro は別スレッドで動かす。同じスレッドだと、モデルの読み込みや音声づくりの間アプリ全体が止まり、画面が開かなくなるため。
  * - 作るのは 1 文ずつ順番に (CPU を使い切って、ほかの処理が遅くならないように)。
  * - Next で完了した英文の音声は消す。
  */
+import { createHash } from 'node:crypto';
 import { access, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
@@ -96,8 +99,10 @@ async function synthesize(text: string): Promise<Uint8Array> {
 
 // ---------------------------------------------------------------- 音声ファイル
 
-const fileOf = (passageId: number, index: number) =>
-	path.join(AUDIO_DIR, String(passageId), `${index}.wav`);
+const fileOf = (passageId: number, index: number, text: string) => {
+	const mark = createHash('sha256').update(text).digest('hex').slice(0, 12);
+	return path.join(AUDIO_DIR, String(passageId), `${index}-${mark}.wav`);
+};
 
 const exists = (file: string) =>
 	access(file).then(
@@ -116,7 +121,7 @@ export function makeAudio(passageId: number, sentences: string[]) {
 	queue = queue
 		.then(async () => {
 			for (const [i, text] of sentences.entries()) {
-				const file = fileOf(passageId, i);
+				const file = fileOf(passageId, i, text);
 				if (await exists(file)) continue;
 				const wav = await synthesize(text);
 				await mkdir(path.dirname(file), { recursive: true });
@@ -129,10 +134,14 @@ export function makeAudio(passageId: number, sentences: string[]) {
 		.finally(() => waiting.delete(passageId));
 }
 
-/** 音声ファイルを読む。まだ無ければ null */
-export async function readAudio(passageId: number, index: number): Promise<Uint8Array | null> {
+/** 音声ファイルを読む。text はその番号で読む文。まだ無ければ null */
+export async function readAudio(
+	passageId: number,
+	index: number,
+	text: string
+): Promise<Uint8Array | null> {
 	try {
-		return await readFile(fileOf(passageId, index));
+		return await readFile(fileOf(passageId, index, text));
 	} catch {
 		return null;
 	}
