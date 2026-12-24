@@ -108,7 +108,7 @@
 						<Icon
 							name={playing === si ? 'stop' : 'play'}
 							size={18}
-							color={playing === si ? 'var(--accent)' : 'currentColor'}
+							color={playing === si ? 'var(--on)' : 'currentColor'}
 						/>
 					</button>
 				{/if}
@@ -128,34 +128,39 @@
 	}
 	h2 {
 		margin: 0 0 4px;
-		font-size: 1.125rem;
+		font-size: 1.3125rem;
+		letter-spacing: 0.011em;
 	}
 	.line {
 		display: flex;
 		gap: 14px;
 		align-items: flex-start;
 		padding: 16px;
-		border-radius: 12px;
+		border-radius: var(--r-lg);
 		border: 1px solid var(--line);
 		background: var(--card);
 	}
 	.line.playing {
-		border-color: var(--accent);
+		border-color: var(--on);
 	}
 	.play {
 		flex: none;
 		width: 44px;
 		height: 44px;
 		border-radius: 50%;
-		border: 1px solid var(--line);
-		background: var(--bg);
+		border: none;
+		background: var(--chip);
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		cursor: pointer;
+		transition: scale 0.15s;
+	}
+	.play:active {
+		scale: 0.95;
 	}
 	.playing .play {
-		border-color: var(--accent);
+		background: var(--on-bg);
 	}
 	p {
 		margin: 0;

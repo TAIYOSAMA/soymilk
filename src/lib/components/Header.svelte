@@ -29,12 +29,14 @@
 		gap: 16px;
 		padding: 0 20px;
 		border-bottom: 1px solid var(--line);
-		background: var(--bg);
+		background: var(--glass);
+		-webkit-backdrop-filter: var(--blur);
+		backdrop-filter: var(--blur);
 	}
 	.logo {
-		font-size: 1.125rem;
-		font-weight: 700;
-		letter-spacing: -0.01em;
+		font-size: 1.3125rem;
+		font-weight: 600;
+		letter-spacing: 0.011em;
 	}
 	.progress {
 		display: flex;
@@ -48,11 +50,11 @@
 	.bar {
 		width: 16px;
 		height: 6px;
-		border-radius: 3px;
+		border-radius: var(--r-pill);
 		background: var(--line);
 	}
 	.bar.done {
-		background: var(--accent);
+		background: var(--on);
 	}
 	.count {
 		font-size: 0.8125rem;

@@ -127,8 +127,10 @@
 	}
 	h1 {
 		margin: 0 0 20px;
-		font-size: 1.625rem;
-		line-height: 1.3;
+		font-size: 1.75rem;
+		font-weight: 600;
+		line-height: 1.2;
+		letter-spacing: -0.01em;
 	}
 	.paragraph {
 		margin: 0 0 20px;
@@ -158,12 +160,12 @@
 		outline: none;
 	}
 	.word:focus-visible {
-		outline: 2px solid var(--accent);
+		outline: 2px solid var(--focus);
 	}
 	.badge {
 		margin-left: 8px;
 		padding: 2px 8px;
-		border-radius: 6px;
+		border-radius: var(--r-xs);
 		background: var(--ev);
 		color: var(--ok);
 		font-size: 0.8125rem;
@@ -179,9 +181,11 @@
 		width: max-content;
 		max-width: 16rem;
 		padding: 10px 40px 10px 14px;
-		border-radius: 10px;
+		border: 1px solid var(--line);
+		border-radius: var(--r-md);
 		background: var(--pop);
-		box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+		/* 本文の上に浮かぶので、これだけは影を付ける */
+		box-shadow: 0 6px 24px light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.5));
 		font-size: 0.9375rem;
 		line-height: 1.5;
 		display: flex;
@@ -189,7 +193,8 @@
 		gap: 2px;
 	}
 	.pop strong {
-		font-size: 1rem;
+		font-size: 1.0625rem;
+		font-weight: 600;
 	}
 	/* 右上の ×: わからなかった単語から外す */
 	.remove {
@@ -202,7 +207,7 @@
 		align-items: center;
 		justify-content: center;
 		border: none;
-		border-radius: 8px;
+		border-radius: var(--r-sm);
 		background: transparent;
 		color: var(--muted);
 		cursor: pointer;

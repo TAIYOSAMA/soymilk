@@ -115,7 +115,8 @@
 	}
 	h2 {
 		margin: 0 0 4px;
-		font-size: 1.125rem;
+		font-size: 1.3125rem;
+		letter-spacing: 0.011em;
 	}
 	.count {
 		font-size: 0.8125rem;
@@ -135,7 +136,7 @@
 		border-bottom: 1px solid var(--line);
 	}
 	.words .word {
-		font-weight: 700;
+		font-weight: 600;
 	}
 	.words .meaning {
 		flex: 1;
@@ -149,12 +150,13 @@
 	}
 	.big {
 		font-size: 2.5rem;
-		font-weight: 700;
+		font-weight: 600;
+		line-height: 1.1;
 		color: var(--fg);
 	}
 	details {
 		border: 1px solid var(--line);
-		border-radius: 10px;
+		border-radius: var(--r-md);
 	}
 	details.ng[open] {
 		border-color: var(--ng);
@@ -226,7 +228,7 @@
 	}
 	.choices li {
 		padding: 9px 12px;
-		border-radius: 9px;
+		border-radius: var(--r-sm);
 		border: 1px solid transparent;
 		font-size: 0.9375rem;
 		color: var(--muted);
@@ -254,7 +256,7 @@
 		margin-left: 6px;
 		padding: 0 6px;
 		border: 1px solid var(--line);
-		border-radius: 5px;
+		border-radius: var(--r-xs);
 		font-size: 0.75rem;
 		white-space: nowrap;
 	}
@@ -288,8 +290,7 @@
 		all: unset;
 		align-self: flex-start;
 		font-size: 0.875rem;
-		color: var(--ok);
-		text-decoration: underline;
+		color: var(--on);
 		cursor: pointer;
 	}
 	/* 2列のときは本文が横に見えているので、根拠へ飛ぶリンクはいらない */

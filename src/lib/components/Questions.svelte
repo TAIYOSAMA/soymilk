@@ -115,7 +115,8 @@
 	}
 	h2 {
 		margin: 0;
-		font-size: 1.125rem;
+		font-size: 1.3125rem;
+		letter-spacing: 0.011em;
 	}
 	fieldset {
 		margin: 0;
@@ -128,8 +129,8 @@
 	legend {
 		padding: 0;
 		margin-bottom: 8px;
-		font-size: 1rem;
-		line-height: 1.55;
+		font-size: 1.0625rem;
+		line-height: 1.5;
 		font-weight: 600;
 	}
 	.n {
@@ -139,7 +140,7 @@
 		font-weight: 400;
 	}
 	.sentence strong {
-		font-weight: 700;
+		font-weight: 600;
 	}
 	.choice {
 		display: flex;
@@ -148,18 +149,20 @@
 		padding: 10px 14px;
 		min-height: 48px;
 		box-sizing: border-box;
-		border-radius: 10px;
+		border-radius: var(--r-md);
 		border: 1px solid var(--line);
-		font-size: 1rem;
-		line-height: 1.45;
+		font-size: 1.0625rem;
+		line-height: 1.47;
 		cursor: pointer;
 	}
+	/* 選んだ選択肢は枠を 2px にする (box-shadow で足して、高さを変えない) */
 	.choice.selected {
-		border-color: var(--accent);
-		background: var(--ok-bg);
+		border-color: var(--on);
+		box-shadow: inset 0 0 0 1px var(--on);
+		background: var(--on-bg);
 	}
 	input {
-		accent-color: var(--accent);
+		accent-color: var(--on);
 		width: 18px;
 		height: 18px;
 		margin: 0;

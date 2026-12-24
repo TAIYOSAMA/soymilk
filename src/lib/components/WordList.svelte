@@ -36,7 +36,8 @@
 <style>
 	h2 {
 		margin: 8px 0 4px;
-		font-size: 1.125rem;
+		font-size: 1.3125rem;
+		letter-spacing: 0.011em;
 	}
 	.count {
 		font-size: 0.8125rem;
@@ -60,7 +61,7 @@
 	}
 	.headword {
 		font-size: 1.1875rem;
-		font-weight: 700;
+		font-weight: 600;
 	}
 	.surface {
 		font-size: 0.9375rem;

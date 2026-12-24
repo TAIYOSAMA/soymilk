@@ -84,9 +84,9 @@
 <style>
 	.card {
 		position: relative;
-		padding: 16px 18px;
+		padding: 20px;
 		border: 1px solid var(--line);
-		border-radius: 14px;
+		border-radius: var(--r-lg);
 		background: var(--card);
 		display: flex;
 		flex-direction: column;
@@ -94,7 +94,7 @@
 	}
 	h2 {
 		margin: 0;
-		font-size: 0.9375rem;
+		font-size: 1.0625rem;
 		font-weight: 600;
 	}
 	.cal {

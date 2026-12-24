@@ -53,7 +53,9 @@
 	}
 	h1 {
 		margin: 0;
-		font-size: 1.625rem;
+		font-size: 2.125rem;
+		line-height: 1.15;
+		letter-spacing: -0.011em;
 	}
 	.tiles {
 		display: grid;
@@ -61,9 +63,9 @@
 		gap: 12px;
 	}
 	.tile {
-		padding: 14px 16px;
+		padding: 16px 20px;
 		border: 1px solid var(--line);
-		border-radius: 14px;
+		border-radius: var(--r-lg);
 		background: var(--card);
 		display: flex;
 		flex-direction: column;
@@ -74,9 +76,9 @@
 		color: var(--muted);
 	}
 	.value {
-		font-size: 1.625rem;
+		font-size: 1.75rem;
 		font-weight: 600;
-		line-height: 1.15;
+		line-height: 1.14;
 	}
 	.unit {
 		margin-left: 4px;

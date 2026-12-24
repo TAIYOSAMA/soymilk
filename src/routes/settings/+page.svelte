@@ -212,7 +212,9 @@
 	}
 	h1 {
 		margin: 0;
-		font-size: 1.625rem;
+		font-size: 2.125rem;
+		line-height: 1.15;
+		letter-spacing: -0.011em;
 	}
 	section {
 		display: flex;
@@ -252,7 +254,7 @@
 		width: min(22rem, calc(100vw - 48px));
 		padding: 20px;
 		border: 1px solid var(--line);
-		border-radius: 14px;
+		border-radius: var(--r-lg);
 		background: var(--pop);
 		color: var(--fg);
 	}
@@ -272,9 +274,13 @@
 		flex: 1;
 		min-height: 44px;
 		border: 1px solid var(--line);
-		border-radius: 10px;
+		border-radius: var(--r-pill);
 		background: transparent;
 		cursor: pointer;
+		transition: scale 0.15s;
+	}
+	.actions button:active {
+		scale: 0.95;
 	}
 	.actions .confirm {
 		border-color: var(--accent);
@@ -284,7 +290,7 @@
 	}
 	.group {
 		border: 1px solid var(--line);
-		border-radius: 14px;
+		border-radius: var(--r-lg);
 		background: var(--card);
 	}
 	.row {
@@ -320,8 +326,8 @@
 		min-height: 44px;
 		padding: 0 12px;
 		border: 1px solid var(--line);
-		border-radius: 10px;
-		background: transparent;
+		border-radius: var(--r-sm);
+		background: var(--bg);
 		color: inherit;
 		font: inherit;
 		cursor: pointer;
@@ -336,7 +342,7 @@
 	.seg {
 		display: flex;
 		border: 1px solid var(--line);
-		border-radius: 10px;
+		border-radius: var(--r-sm);
 		overflow: hidden;
 	}
 	.seg button {
@@ -371,7 +377,7 @@
 		margin: 8px 0 0;
 		padding: 14px 18px;
 		border: 1px solid var(--line);
-		border-radius: 14px;
+		border-radius: var(--r-lg);
 		font-size: 1.25rem;
 		line-height: 1.85;
 	}
@@ -385,9 +391,10 @@
 	}
 	.title {
 		margin: 0 0 20px;
-		font-size: 1.625rem;
-		font-weight: 700;
-		line-height: 1.3;
+		font-size: 1.75rem;
+		font-weight: 600;
+		line-height: 1.2;
+		letter-spacing: -0.01em;
 	}
 	.paragraph {
 		margin: 0 0 20px;

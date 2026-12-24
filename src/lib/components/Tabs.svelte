@@ -32,7 +32,9 @@
 		display: flex;
 		padding: 4px 12px env(safe-area-inset-bottom);
 		border-top: 1px solid var(--line);
-		background: var(--bg);
+		background: var(--glass);
+		-webkit-backdrop-filter: var(--blur);
+		backdrop-filter: var(--blur);
 	}
 	.tab {
 		position: relative;

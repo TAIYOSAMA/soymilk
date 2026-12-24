@@ -32,7 +32,7 @@
 		translate: 0 -100%;
 		max-width: min(16rem, calc(100% - 8px));
 		padding: 6px 10px;
-		border-radius: 6px;
+		border-radius: var(--r-sm);
 		background: var(--fg);
 		color: var(--bg);
 		font-size: 0.8125rem;

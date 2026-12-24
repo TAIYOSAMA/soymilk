@@ -177,8 +177,8 @@
 		translate: -50% 0;
 		z-index: 10;
 		margin: 0;
-		padding: 10px 18px;
-		border-radius: 10px;
+		padding: 10px 20px;
+		border-radius: var(--r-pill);
 		background: var(--fg);
 		color: var(--bg);
 		font-size: 0.9375rem;

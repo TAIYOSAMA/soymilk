@@ -37,10 +37,16 @@
 		color: var(--muted);
 	}
 	.retry {
-		padding: 10px 24px;
-		border: 1px solid var(--line);
-		border-radius: 10px;
+		min-height: 44px;
+		padding: 11px 22px;
+		border: 1px solid var(--on);
+		border-radius: var(--r-pill);
 		background: transparent;
+		color: var(--on);
 		cursor: pointer;
+		transition: scale 0.15s;
+	}
+	.retry:active {
+		scale: 0.95;
 	}
 </style>
